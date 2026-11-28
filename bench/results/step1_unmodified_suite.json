@@ -1,0 +1,28 @@
+{
+  "version": "1.0.3",
+  "recorded_before_any_test_edits": true,
+  "snv_test_script": {
+    "command": "bash test/func/unfazed_snv_test.sh",
+    "observed_exit_code": 0,
+    "ssshtest_reported_tests": 106,
+    "ssshtest_reported_failures": 0,
+    "defects_found": [
+      "Line 205-206: unquoted pipeline `run phase_snv_vcf_to_vcf_body grep -v \"#\" out.tmp | grep \"UOPS\" | cut -f 9-12` ran `run` inside a subshell, leaving $phase_snv_vcf_to_vcf_body unset and silently skipping all 82 VCF-body assertions (lines 208-289), including a stale `14:3` vs `-1:-1` assertion on line 264 when `--include-ambiguous` was not set.",
+      "Lines 331 and 347: trailing backslash `-t 1\\` before `if [ $autophase ]; then` caused a bash syntax error (`line 332: syntax error near unexpected token 'then'`), aborting the script before autophase, autophase_multi, missing_kid_from_ped, missing_dad_from_ped, invalid_output_to_vcf, and invalid_bam.",
+      "ssshtest's EXIT trap (`trap report EXIT; exit $FAILS`) masked the bash syntax error exit status by exiting 0 because $FAILS was 0.",
+      "Missing test/data/autophase* fixtures (autophase_dnm.vcf.gz, autophase.trio.ped, autophase_sites.vcf.gz).",
+      "test/data/trio_hets_snvs_chr22.bed:3 mislabelled 22:18844941-18844942 (C>T SNV at POS 18844942) as INDEL."
+    ]
+  },
+  "sv_test_script": {
+    "command": "bash test/func/unfazed_sv_test.sh",
+    "observed_exit_code": 0,
+    "ssshtest_reported_tests": 61,
+    "ssshtest_reported_failures": 0,
+    "defects_found": [
+      "Lines 133-134: unquoted pipeline `run phase_sv_vcf_to_vcf_body grep -v \"#\" out.tmp | grep \"UOPS\" | cut -f 9-12` ran `run` in a subshell, leaving $phase_sv_vcf_to_vcf_body unset and silently skipping all 51 SV VCF-body assertions (lines 136-186).",
+      "Lines 140, 144, 160, 163, 176: stale VCF UOPS assertions (29/30/22/16/64) disagreed with the live BED assertions (19/23/6/26) for the exact same input because the VCF-body block never executed.",
+      "Line 201: `if [ $phase_sv_vcf_to_bed_ambig ]; then` referenced the wrong variable name (instead of `$phase_sv_bed_to_bed_ambig`), silently skipping lines 202-230 and hiding the PYTHONHASHSEED-dependent set-ordered read list on line 218."
+    ]
+  }
+}
