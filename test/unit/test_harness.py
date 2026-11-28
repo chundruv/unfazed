@@ -448,6 +448,14 @@ def test_golden_capture_manifest_stability():
             assert (REPO_ROOT / "test/golden/expected" / cell["file"]).exists()
 
 
+@pytest.mark.parametrize("script", ["bench/profile.sh", "test/golden/capture.sh", "test/golden/compare.sh"])
+def test_embedded_python_in_shell_scripts_compiles(script):
+    text = (REPO_ROOT / script).read_text(encoding="utf-8")
+    start = text.index("<<'PY'\n") + len("<<'PY'\n")
+    end = text.index("\nPY\n", start)
+    compile(text[start:end], script, "exec")
+
+
 def test_build_pseudo_dnms_filtering_edge_cases(tmp_path):
     ped_p = tmp_path / "trio.ped"
     ped_p.write_text(
@@ -552,23 +560,57 @@ def test_600_sample_bcf_builder_and_truth_results_files(tmp_path):
     assert len(VCF(str(full_bcf)).samples) == 600
     assert len(list(VCF(str(isl_bcf)))) == 1
 
-    # Verify v1.0.3 full and 15x truth JSONs have all required splits, strata, and CIs
-    for fname in ("v1.0.3_truth_full.json", "v1.0.3_truth_15x.json"):
+    # v1.0.3 full and 15x truth JSONs: tune-only (sealed), pinned run conditions, every
+    # truth row matched, same frozen truth as the manifest, all strata and CIs present.
+    manifest_sha = file_sha256(TRUTH_DIR / "manifest.json")
+    for track, fname in (("full_32x", "v1.0.3_truth_full.json"), ("downsampled_15x", "v1.0.3_truth_15x.json")):
         res_path = REPO_ROOT / "bench" / "results" / fname
         assert res_path.exists(), f"Missing {res_path}"
         data = json.loads(res_path.read_text(encoding="utf-8"))
+        assert data["track"] == track
         assert data["exclusion_rules_sha256"] == exclusion_rules_sha256()
-        for sp in ("all", "tune", "holdout"):
-            gs = data["splits"][sp]["gated_strata"]
-            for st in ("snv_pseudo_dnms", "indel_pseudo_dnms", "sv_events"):
-                s = gs[st]
-                assert s["n_total"] > 0
-                assert s["n_blocks"] > 0
-                assert len(s["yield_wilson_95_ci"]) == 2 and s["yield_wilson_95_ci"][0] is not None
-                assert len(s["yield_block_bootstrap_95_ci"]) == 2 and s["yield_block_bootstrap_95_ci"][0] is not None
-                if s["n_phased"] > 0:
-                    assert s["accuracy_wilson_95_ci"][0] is not None
-                    assert s["accuracy_block_bootstrap_95_ci"][0] is not None
+        assert data["truth_manifest_sha256"] == manifest_sha
+        assert data["splits_computed"] == ["tune"] and set(data["splits"]) == {"tune"}
+        assert data["item_outcomes"] and all(r["split"] == "tune" for r in data["item_outcomes"].values())
+        assert data["meta"]["threads"] == 1 and data["meta"]["pythonhashseed"] == 0
+        # Gated reference: SVs at -t 1 too. 15x (descriptive): SVs at -t 2, see the probe below.
+        assert data["meta"]["sv_threads"] == (1 if track == "full_32x" else 2)
+        assert "holdout_unsealed" not in data["meta"]
+        assert data["meta"]["provenance"]["unfazed_version"] == "1.0.3"
+        assert data["meta"]["provenance"]["unfazed_dir_dirty"] is False
+        gs = data["splits"]["tune"]["gated_strata"]
+        for st in ("snv_pseudo_dnms", "indel_pseudo_dnms", "sv_events"):
+            s = gs[st]
+            assert s["n_total"] > 0
+            assert s["n_missing"] == 0 and s["n_matched"] == s["n_total"]
+            assert s["n_blocks"] > 0
+            assert len(s["yield_wilson_95_ci"]) == 2 and s["yield_wilson_95_ci"][0] is not None
+            assert len(s["yield_block_bootstrap_95_ci"]) == 2 and s["yield_block_bootstrap_95_ci"][0] is not None
+            if s["n_phased"] > 0:
+                assert s["accuracy_wilson_95_ci"][0] is not None
+                assert s["accuracy_block_bootstrap_95_ci"][0] is not None
+
+        # The A4 reference: aggregate hold-out counts plus a commitment, no per-item outcomes.
+        sealed = json.loads(
+            (REPO_ROOT / "bench/results/sealed" / fname.replace("truth", "holdout")).read_text(encoding="utf-8")
+        )
+        assert "item_outcomes" not in sealed
+        assert set(sealed["splits"]) == {"holdout", "all"}
+        assert len(sealed["holdout_item_outcomes_sha256"]) == 64
+        assert sealed["truth_manifest_sha256"] == manifest_sha
+        assert sealed["meta"]["holdout_unsealed"]["utc"]
+
+    # The reference run reproduces at -t 2 with another seed and matches the previous freeze.
+    repro = json.loads((REPO_ROOT / "bench/results/v1.0.3_baseline_repro.json").read_text(encoding="utf-8"))
+    t2 = repro["t1_seed0_vs_t2_seed1"]
+    assert t2["n_mismatched"] == {"tune": 0, "holdout": 0} and t2["n_unmapped"] == 0
+    assert t2["holdout_commitment_equal"] is True and t2["tune_gated_summary_equal"] is True
+    prev = repro["t1_seed0_vs_previous_committed_eval"]
+    assert prev["n_mismatched"] == {"tune": 0, "holdout": 0}
+    # v1.0.3 aborts on the 15x SV input at -t 1 (recorded evidence for the -t 2 15x SV run).
+    probe = repro["x15_sv_t1_probe"]
+    assert probe["exit_code"] != 0 and "KeyError" in probe["stderr_tail"]
+    assert "/Users/" not in probe["stderr_tail"]
 
     # Verify baseline profile JSON and bench/README.md production disclaimer
     prof_path = REPO_ROOT / "bench" / "results" / "v1.0.3_profile.json"

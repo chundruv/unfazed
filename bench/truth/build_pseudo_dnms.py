@@ -6,9 +6,10 @@ Rules (frozen):
 - Kid is HET (0/1); parents are (HOM_REF, HET or HOM_ALT) or (HET, HOM_ALT).
   (ALT allele origin is attributed to the carrier parent when one parent is HOM_REF,
   or to the HOM_ALT parent when parents are HET x HOM_ALT.)
-- Passes frozen SNV/INDEL truth-error exclusions in eval_truth.py.
+- Passes frozen SNV/INDEL truth-error exclusions in rules.py.
 - > 10 bp away from all proxy DNMs in trio_hets_snvs_chr22.vcf.gz.
-- No other variant in trio_snvs_chr22.vcf.gz within +-1 bp.
+- No other record in trio_snvs_chr22.vcf.gz within +-1 bp (exact interval check,
+  including long upstream deletions; trio-monomorphic records count too).
 - Lies at least M_edge = L + 2*READLEN inside a coverage island boundary.
 - Stays in --sites; instrumented check proves self-exclusion in informative_site_finder.
 """
@@ -25,12 +26,8 @@ import pysam
 from cyvcf2 import VCF, Writer
 
 from .blocks import BlockIndex, strip_chr
-from .eval_truth import snv_indel_passes_truth_qc
+from .rules import HET, HOM_ALT, HOM_REF, snv_indel_passes_truth_qc
 from .sv_truth import parse_single_trio_ped
-
-HOM_REF = 0
-HET = 1
-HOM_ALT = 3
 
 
 def infer_pseudo_dnm_origin(
@@ -47,6 +44,42 @@ def infer_pseudo_dnm_origin(
     if mom_gt == HOM_ALT and dad_gt == HET:
         return mom_id, "(1/1,0/1)"
     return None, None
+
+
+def flag_records_with_neighbor_within_1bp(
+    spans: List[Tuple[str, int, int]]
+) -> List[bool]:
+    """Exact +-1 bp neighbour check over coordinate-sorted 0-based half-open spans.
+
+    Record i is flagged if any other record j satisfies
+    ``not (e_j + 1 <= s_i or e_i + 1 <= s_j)``, i.e. the spans overlap or touch.
+    Records are sorted by (contig, start) as in a tabix-indexed VCF, so:
+    - every earlier record j has s_j <= s_i and is a neighbour iff e_j >= s_i;
+      tracking the running maximum end of earlier records on the contig is exact,
+      including long upstream deletions that span the candidate;
+    - every later record j has s_j >= s_i and is a neighbour iff s_j <= e_i;
+      the next record has the smallest start, so checking it alone is exact.
+    Every record counts as a neighbour, including records that are monomorphic
+    in the trio (conservative: the rule is about the sites VCF, not the trio).
+    """
+    n = len(spans)
+    flags = [False] * n
+    max_prev_end: Optional[int] = None
+    prev_chrom: Optional[str] = None
+    for i, (ci, si, ei) in enumerate(spans):
+        if ci != prev_chrom:
+            max_prev_end = None
+            prev_chrom = ci
+        elif max_prev_end is not None and si < spans[i - 1][1]:
+            raise ValueError(
+                f"Sites VCF is not coordinate-sorted at record {i} ({ci}:{si})"
+            )
+        if max_prev_end is not None and max_prev_end >= si:
+            flags[i] = True
+        elif i + 1 < n and spans[i + 1][0] == ci and spans[i + 1][1] <= ei:
+            flags[i] = True
+        max_prev_end = ei if max_prev_end is None else max(max_prev_end, ei)
+    return flags
 
 
 def verify_pseudo_dnm_self_exclusion(
@@ -183,33 +216,11 @@ def build_pseudo_dnms(
     for v in vcf_pass1:
         all_spans.append((strip_chr(str(v.CHROM)), int(v.start), int(v.end)))
 
-    n_total = len(all_spans)
-    has_neighbor_within_1bp = [False] * n_total
-    for i in range(n_total):
-        ci, si, ei = all_spans[i]
-        j = i - 1
-        while j >= 0 and all_spans[j][0] == ci and (si - all_spans[j][1]) < 50:
-            _, sj, ej = all_spans[j]
-            if not (ej + 1 <= si or ei + 1 <= sj):
-                has_neighbor_within_1bp[i] = True
-                break
-            j -= 1
-        if has_neighbor_within_1bp[i]:
-            continue
-        j = i + 1
-        while j < n_total and all_spans[j][0] == ci and (all_spans[j][1] - ei) < 50:
-            _, sj, ej = all_spans[j]
-            if not (ej + 1 <= si or ei + 1 <= sj):
-                has_neighbor_within_1bp[i] = True
-                break
-            j += 1
+    has_neighbor_within_1bp = flag_records_with_neighbor_within_1bp(all_spans)
 
-    # Pass 2: apply selection filters and write pseudo_dnms.vcf.gz with kid-only DNM GT?
-    # Note: Unfazed's read_vars_vcf yields every sample with GT in [HET, HOM_ALT]!
-    # Wait: in trio_hets_snvs_chr22.vcf.gz, all three samples are 0/1, why did unfazed only phase NA12878?
-    # Because NA12891 and NA12892 have NO BAM in --bam-pairs "NA12878":$bam, so unfazed skips them!
-    # Preserving the exact trio genotypes in pseudo_dnms.vcf.gz matches trio_hets_snvs_chr22.vcf.gz
-    # AND keeps parental genotypes intact in the VCF!
+    # Pass 2: apply selection filters and copy surviving records verbatim (all three
+    # trio genotypes kept). Unfazed phases only samples that have a BAM in
+    # --bam-pairs, so parents carrying the allele are not phased themselves.
     stage_counts = Counter()
     selected_rows: List[Dict] = []
 

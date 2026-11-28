@@ -7,7 +7,8 @@ Rules (frozen):
   - (0/1, 0/0) or (0/0, 0/1): ALT attributed to the 0/1 parent.
   - (1/1, 0/0) or (0/0, 1/1): ALT attributed to the 1/1 parent.
   - (1/1, 0/1) or (0/1, 1/1): ALT attributed to the 1/1 parent (both carry CNV).
-- SV truth-error exclusion: drop row ONLY if any trio member has GQ < 20.
+- SV truth-error exclusion (bench/truth/rules.py): drop row ONLY if any trio member
+  has a missing/non-finite GQ or GQ < 20.
   (No AB exclusion because SVTyper breakpoint AB is routinely 0.10-0.20.)
 - Group surviving rows into events when they share chrom, SVTYPE, truth_parent,
   and >= 50% reciprocal overlap. Overlapping deletions in trans stay separate.
@@ -23,11 +24,9 @@ from typing import Dict, List, Optional, Tuple
 from cyvcf2 import VCF
 
 from .blocks import BlockIndex, strip_chr
+from .rules import FROZEN_EXCLUSION_CONSTANTS, HET, HOM_ALT, HOM_REF, sv_passes_truth_qc
 
-HOM_REF = 0
-HET = 1
-HOM_ALT = 3
-MIN_SV_TRIO_GQ = 20.0
+MIN_SV_TRIO_GQ = FROZEN_EXCLUSION_CONSTANTS["sv_min_gq"]
 
 
 def parse_single_trio_ped(ped_path: Path) -> Tuple[str, str, str]:
@@ -51,8 +50,8 @@ def reciprocal_overlap(start_a: int, end_a: int, start_b: int, end_b: int) -> fl
 
 
 def sv_row_passes_qc(kid_gq: float, dad_gq: float, mom_gq: float) -> bool:
-    """Frozen SV truth-error exclusion rule: require GQ >= 20 in all three trio members."""
-    return min(float(kid_gq), float(dad_gq), float(mom_gq)) >= MIN_SV_TRIO_GQ
+    """Frozen SV truth-error exclusion rule (delegates to the hashed rule in rules.py)."""
+    return sv_passes_truth_qc(kid_gq, dad_gq, mom_gq)[0]
 
 
 def infer_sv_mendelian_parent(

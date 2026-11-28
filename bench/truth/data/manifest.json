@@ -1,11 +1,12 @@
 {
-  "exclusion_rules_sha256": "117863edd43f9dc09ddbd3673e5281b7619ab69f268412e739c318ea651c9082",
-  "eval_truth_py_sha256": "ee2b11e6164f4e6ad1d8ae11c73d076428d26ad898aa514d20548c260aa38e31",
+  "exclusion_rules_sha256": "bc287445863aadd15a535d2a50ebc684ede691cc1e91f3f7c1aa3272b45d5fea",
+  "rules_py_sha256": "bcfa1176bbf1450fb16f8916ae7abe1497cc5e65d74ce18db6f0e405aa681351",
+  "eval_truth_py_sha256": "23cf82d620160f40374f30b4480fa05110980749ea397d6633ef87a0e73e5ca0",
   "file_sha256": {
     "blocks.json": "7eb28303be855585bb76837812d421ed979215cb20bb906e7e526173f45cadf1",
-    "pseudo_dnms.vcf.gz": "7cc4285f891aa9af67f56f5f31d388bc1f79996279a30f2edc76a290ce567414",
-    "pseudo_dnms_truth.tsv": "15724806f75bc469bb694681cb2c44dc48205ec1cca896d3a4e60d9d3851ca61",
-    "pseudo_dnms_summary.json": "d8503fab1d52ea0514ce98ef637df09c20f668f2e7266809bc21983f5237b21f",
+    "pseudo_dnms.vcf.gz": "638422ae5ff37100f67c8938d5dafecd227ad93a8d782870868018fab3338612",
+    "pseudo_dnms_truth.tsv": "451fb5342dfb858e8f40f8ecc5468379099bd2e8d400a71b0bf5d59e149eb28a",
+    "pseudo_dnms_summary.json": "7b4805d31135426ee61c71b02c81db0508ad7ea07b71229a0cf9cf28ccfe864b",
     "sv_truth.json": "fd4c901946e8782ccbbc75922b1d119d9d5fe5dd4e1509b634d1ada8d39334fd",
     "sv_truth.tsv": "e2df6d7ccecb8e3966898635cae27ec283092749b0d92c6c34dffe0173886351"
   },
@@ -18,9 +19,9 @@
     "median_depth": 32.0,
     "legacy_concordant_upper_len": 861.0,
     "m_edge": 1163,
-    "n_snv_pseudo_dnms": 2784,
+    "n_snv_pseudo_dnms": 2783,
     "n_indel_pseudo_dnms": 261,
-    "n_total_pseudo_dnms": 3045,
+    "n_total_pseudo_dnms": 3044,
     "n_sv_informative_rows": 38,
     "n_sv_events": 31,
     "sv_events_by_svtype": {
@@ -29,7 +30,7 @@
     }
   },
   "self_exclusion_proof": {
-    "n_checked_dnms": 3045,
+    "n_checked_dnms": 3044,
     "modes_verified": [
       "find",
       "find_many"
