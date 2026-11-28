@@ -1,0 +1,375 @@
+{
+  "version": "1.0.3",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "cpu_count": 10,
+  "readme_reference_baseline": {
+    "wall_sec_per_variant": 7.3,
+    "cpu_sec_per_variant": 13.8
+  },
+  "warm_cache_scaling": {
+    "snv_82": {
+      "t1": {
+        "exit_code": 0,
+        "n_variants": 82,
+        "wall_sec": 47.772,
+        "user_sec": 45.68,
+        "sys_sec": 4.41,
+        "cpu_sec": 50.09,
+        "wall_sec_per_variant": 0.58259,
+        "cpu_sec_per_variant": 0.61085,
+        "non_cpu_wall_sec_t1_iowait_proxy": 0.0,
+        "peak_rss_mb": 126.69,
+        "voluntary_ctxt_switches": 231,
+        "involuntary_ctxt_switches": 4888
+      },
+      "t2": {
+        "exit_code": 0,
+        "n_variants": 82,
+        "wall_sec": 29.8252,
+        "user_sec": 48.48,
+        "sys_sec": 7.69,
+        "cpu_sec": 56.17,
+        "wall_sec_per_variant": 0.36372,
+        "cpu_sec_per_variant": 0.685,
+        "non_cpu_wall_sec_t1_iowait_proxy": 0.0,
+        "peak_rss_mb": 155.72,
+        "voluntary_ctxt_switches": 284,
+        "involuntary_ctxt_switches": 1287101
+      },
+      "t4": {
+        "exit_code": 0,
+        "n_variants": 82,
+        "wall_sec": 67.4168,
+        "user_sec": 68.63,
+        "sys_sec": 87.08,
+        "cpu_sec": 155.71,
+        "wall_sec_per_variant": 0.82216,
+        "cpu_sec_per_variant": 1.8989,
+        "non_cpu_wall_sec_t1_iowait_proxy": 0.0,
+        "peak_rss_mb": 209.27,
+        "voluntary_ctxt_switches": 6,
+        "involuntary_ctxt_switches": 16043661
+      }
+    },
+    "sv_51": {
+      "t1": {
+        "exit_code": 0,
+        "n_variants": 51,
+        "wall_sec": 62.3639,
+        "user_sec": 58.4,
+        "sys_sec": 6.27,
+        "cpu_sec": 64.67,
+        "wall_sec_per_variant": 1.22282,
+        "cpu_sec_per_variant": 1.26804,
+        "non_cpu_wall_sec_t1_iowait_proxy": 0.0,
+        "peak_rss_mb": 116.67,
+        "voluntary_ctxt_switches": 208,
+        "involuntary_ctxt_switches": 4443
+      },
+      "t2": {
+        "exit_code": 0,
+        "n_variants": 51,
+        "wall_sec": 40.5697,
+        "user_sec": 63.74,
+        "sys_sec": 12.24,
+        "cpu_sec": 75.98,
+        "wall_sec_per_variant": 0.79549,
+        "cpu_sec_per_variant": 1.4898,
+        "non_cpu_wall_sec_t1_iowait_proxy": 0.0,
+        "peak_rss_mb": 132.86,
+        "voluntary_ctxt_switches": 301,
+        "involuntary_ctxt_switches": 1654166
+      },
+      "t4": {
+        "exit_code": 0,
+        "n_variants": 51,
+        "wall_sec": 85.3327,
+        "user_sec": 88.86,
+        "sys_sec": 109.89,
+        "cpu_sec": 198.75,
+        "wall_sec_per_variant": 1.67319,
+        "cpu_sec_per_variant": 3.89706,
+        "non_cpu_wall_sec_t1_iowait_proxy": 0.0,
+        "peak_rss_mb": 192.27,
+        "voluntary_ctxt_switches": 208,
+        "involuntary_ctxt_switches": 19921975
+      }
+    }
+  },
+  "s1_io_and_cprofile_t1": {
+    "snv_82": {
+      "wall_sec_profiled": 47.3077,
+      "io_counts": {
+        "alignment_file_opens": 65,
+        "vcf_opens_total": 69,
+        "sites_vcf_opens": 67,
+        "bam_fetch_calls": 1208,
+        "bam_mate_calls": 34219,
+        "bam_full_iter_calls": 1,
+        "insert_size_scans": 1,
+        "fetch_calls_per_variant": 14.73,
+        "mate_calls_per_variant": 417.3
+      },
+      "top_tottime": [
+        {
+          "function": "<stdin>:140:mate",
+          "ncalls": 34219,
+          "tottime_sec": 44.8089,
+          "cumtime_sec": 44.8089
+        },
+        {
+          "function": "read_collector.py:155:group_reads_by_haplotype",
+          "ncalls": 65,
+          "tottime_sec": 0.8992,
+          "cumtime_sec": 44.7709
+        },
+        {
+          "function": "read_collector.py:11:estimate_concordant_insert_len",
+          "ncalls": 1,
+          "tottime_sec": 0.7315,
+          "cumtime_sec": 0.8698
+        },
+        {
+          "function": "read_collector.py:28:goodread",
+          "ncalls": 76478,
+          "tottime_sec": 0.2013,
+          "cumtime_sec": 0.2013
+        },
+        {
+          "function": "informative_site_finder.py:10:get_position",
+          "ncalls": 6662,
+          "tottime_sec": 0.0706,
+          "cumtime_sec": 0.0713
+        },
+        {
+          "function": "~:0:<method 'append' of 'list' objects>",
+          "ncalls": 1019604,
+          "tottime_sec": 0.0677,
+          "cumtime_sec": 0.0677
+        },
+        {
+          "function": "read_collector.py:339:collect_reads_snv",
+          "ncalls": 65,
+          "tottime_sec": 0.0657,
+          "cumtime_sec": 47.0173
+        },
+        {
+          "function": "<stdin>:158:counting_vcf",
+          "ncalls": 69,
+          "tottime_sec": 0.0655,
+          "cumtime_sec": 0.0655
+        },
+        {
+          "function": "~:0:<method 'count' of 'list' objects>",
+          "ncalls": 55034,
+          "tottime_sec": 0.0602,
+          "cumtime_sec": 0.0602
+        },
+        {
+          "function": "informative_site_finder.py:167:find",
+          "ncalls": 1,
+          "tottime_sec": 0.0476,
+          "cumtime_sec": 0.1629
+        },
+        {
+          "function": "~:0:<built-in method builtins.abs>",
+          "ncalls": 1013976,
+          "tottime_sec": 0.0442,
+          "cumtime_sec": 0.0442
+        },
+        {
+          "function": "read_collector.py:56:get_allele_at",
+          "ncalls": 9575,
+          "tottime_sec": 0.0429,
+          "cumtime_sec": 0.0475
+        }
+      ]
+    },
+    "sv_51": {
+      "wall_sec_profiled": 65.9286,
+      "io_counts": {
+        "alignment_file_opens": 48,
+        "vcf_opens_total": 4,
+        "sites_vcf_opens": 2,
+        "bam_fetch_calls": 1003,
+        "bam_mate_calls": 60001,
+        "bam_full_iter_calls": 1,
+        "insert_size_scans": 1,
+        "fetch_calls_per_variant": 19.67,
+        "mate_calls_per_variant": 1176.49
+      },
+      "top_tottime": [
+        {
+          "function": "<stdin>:140:mate",
+          "ncalls": 60001,
+          "tottime_sec": 63.3119,
+          "cumtime_sec": 63.3119
+        },
+        {
+          "function": "read_collector.py:11:estimate_concordant_insert_len",
+          "ncalls": 1,
+          "tottime_sec": 0.7264,
+          "cumtime_sec": 0.8624
+        },
+        {
+          "function": "read_collector.py:155:group_reads_by_haplotype",
+          "ncalls": 42,
+          "tottime_sec": 0.6747,
+          "cumtime_sec": 39.929
+        },
+        {
+          "function": "read_collector.py:435:collect_reads_sv",
+          "ncalls": 48,
+          "tottime_sec": 0.5158,
+          "cumtime_sec": 65.7014
+        },
+        {
+          "function": "read_collector.py:28:goodread",
+          "ncalls": 131460,
+          "tottime_sec": 0.1834,
+          "cumtime_sec": 0.1834
+        },
+        {
+          "function": "informative_site_finder.py:10:get_position",
+          "ncalls": 10432,
+          "tottime_sec": 0.0841,
+          "cumtime_sec": 0.0848
+        },
+        {
+          "function": "~:0:<method 'append' of 'list' objects>",
+          "ncalls": 1014458,
+          "tottime_sec": 0.0668,
+          "cumtime_sec": 0.0668
+        },
+        {
+          "function": "~:0:<method 'count' of 'list' objects>",
+          "ncalls": 178964,
+          "tottime_sec": 0.0616,
+          "cumtime_sec": 0.0616
+        },
+        {
+          "function": "informative_site_finder.py:167:find",
+          "ncalls": 2,
+          "tottime_sec": 0.055,
+          "cumtime_sec": 0.1948
+        },
+        {
+          "function": "~:0:<built-in method builtins.abs>",
+          "ncalls": 1037781,
+          "tottime_sec": 0.0468,
+          "cumtime_sec": 0.0468
+        },
+        {
+          "function": "informative_site_finder.py:46:is_high_quality_site",
+          "ncalls": 11216,
+          "tottime_sec": 0.0439,
+          "cumtime_sec": 0.0439
+        },
+        {
+          "function": "read_collector.py:56:get_allele_at",
+          "ncalls": 7397,
+          "tottime_sec": 0.0334,
+          "cumtime_sec": 0.037
+        }
+      ]
+    }
+  },
+  "synthetic_cohorts": {
+    "snv_1230_600samples": {
+      "t1": {
+        "exit_code": 0,
+        "n_variants": 1230,
+        "wall_sec": 900.3695,
+        "user_sec": 808.01,
+        "sys_sec": 90.12,
+        "cpu_sec": 898.13,
+        "wall_sec_per_variant": 0.73201,
+        "cpu_sec_per_variant": 0.73019,
+        "non_cpu_wall_sec_t1_iowait_proxy": 2.2395,
+        "peak_rss_mb": 175.03,
+        "voluntary_ctxt_switches": 836,
+        "involuntary_ctxt_switches": 281305
+      },
+      "t2": {
+        "exit_code": 0,
+        "n_variants": 1230,
+        "wall_sec": 575.8017,
+        "user_sec": 887.42,
+        "sys_sec": 158.35,
+        "cpu_sec": 1045.77,
+        "wall_sec_per_variant": 0.46813,
+        "cpu_sec_per_variant": 0.85022,
+        "non_cpu_wall_sec_t1_iowait_proxy": 0.0,
+        "peak_rss_mb": 232.86,
+        "voluntary_ctxt_switches": 14067,
+        "involuntary_ctxt_switches": 18993676
+      },
+      "t4": {
+        "exit_code": 0,
+        "n_variants": 1230,
+        "wall_sec": 943.4893,
+        "user_sec": 1141.08,
+        "sys_sec": 1156.55,
+        "cpu_sec": 2297.63,
+        "wall_sec_per_variant": 0.76706,
+        "cpu_sec_per_variant": 1.86799,
+        "non_cpu_wall_sec_t1_iowait_proxy": 0.0,
+        "peak_rss_mb": 314.31,
+        "voluntary_ctxt_switches": 45279,
+        "involuntary_ctxt_switches": 190222216
+      }
+    },
+    "sv_408_600samples": {
+      "t1": {
+        "exit_code": 0,
+        "n_variants": 408,
+        "wall_sec": 579.0561,
+        "user_sec": 506.15,
+        "sys_sec": 70.6,
+        "cpu_sec": 576.75,
+        "wall_sec_per_variant": 1.41926,
+        "cpu_sec_per_variant": 1.4136,
+        "non_cpu_wall_sec_t1_iowait_proxy": 2.3061,
+        "peak_rss_mb": 160.41,
+        "voluntary_ctxt_switches": 955,
+        "involuntary_ctxt_switches": 730772
+      },
+      "t2": {
+        "exit_code": 0,
+        "n_variants": 408,
+        "wall_sec": 366.0255,
+        "user_sec": 525.83,
+        "sys_sec": 108.26,
+        "cpu_sec": 634.09,
+        "wall_sec_per_variant": 0.89712,
+        "cpu_sec_per_variant": 1.55414,
+        "non_cpu_wall_sec_t1_iowait_proxy": 0.0,
+        "peak_rss_mb": 189.23,
+        "voluntary_ctxt_switches": 936,
+        "involuntary_ctxt_switches": 18534085
+      },
+      "t4": {
+        "exit_code": 0,
+        "n_variants": 408,
+        "wall_sec": 719.0233,
+        "user_sec": 695.32,
+        "sys_sec": 944.16,
+        "cpu_sec": 1639.48,
+        "wall_sec_per_variant": 1.76231,
+        "cpu_sec_per_variant": 4.01833,
+        "non_cpu_wall_sec_t1_iowait_proxy": 0.0,
+        "peak_rss_mb": 253.78,
+        "voluntary_ctxt_switches": 809,
+        "involuntary_ctxt_switches": 167451237
+      }
+    },
+    "sv_1020_t1_check": {
+      "exit_code": 1,
+      "stderr_tail": "                     ^^^^^^^^^^^^^^^\n  File \"/Users/kartikchundru/dnms/unfazed.worktrees/review-code-in-this-repo-can-we-improve-e697bf/unfazed/informative_site_finder.py\", line 415, in get_close_vars\n    for denovo in vars_by_sample[close_sample][chrom][dn_loc]:\n                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\nKeyError: 17779108"
+    }
+  },
+  "cold_cache": {
+    "skipped": true,
+    "reason": "RUN_COLD_CACHE!=1 (requires root purge/drop_caches)"
+  }
+}
