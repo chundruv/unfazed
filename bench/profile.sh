@@ -58,12 +58,28 @@ for p in (bam, bam + ".bai", sites, sites + ".tbi", snv_vcf, sv_vcf):
             pass
 
 
+def loadavg() -> list:
+    """1/5/15-minute system load averages (recorded around every timed run)."""
+    try:
+        return [round(x, 2) for x in os.getloadavg()]
+    except OSError:
+        return [None, None, None]
+
+
+def repo_relative(text: str) -> str:
+    """Strip the absolute checkout path (and home directory) from logged text."""
+    text = text.replace(str(root_dir) + os.sep, "").replace(str(root_dir), ".")
+    return text.replace(str(Path.home()), "~")
+
+
 def run_timed_subprocess(cmd, n_variants: int) -> dict:
     is_mac = platform.system() == "Darwin"
     time_cmd = ["/usr/bin/time", "-l"] + cmd if is_mac else ["/usr/bin/time", "-v"] + cmd
+    load_before = loadavg()
     t0 = time.perf_counter()
     proc = subprocess.run(time_cmd, capture_output=True, text=True)
     wall = time.perf_counter() - t0
+    load_after = loadavg()
     stderr = proc.stderr
 
     user_s = 0.0
@@ -112,6 +128,8 @@ def run_timed_subprocess(cmd, n_variants: int) -> dict:
         "peak_rss_mb": round(max_rss_bytes / (1024.0 * 1024.0), 2),
         "voluntary_ctxt_switches": vol_ctx,
         "involuntary_ctxt_switches": invol_ctx,
+        "loadavg_before": load_before,
+        "loadavg_after": load_after,
     }
 
 
@@ -192,6 +210,7 @@ def count_io_and_cprofile_inprocess(argv_list, n_variants: int) -> dict:
 
     prof = cProfile.Profile()
     old_argv = sys.argv[:]
+    load_before = loadavg()
     try:
         sys.argv = ["unfazed"] + argv_list
         t0 = time.perf_counter()
@@ -226,6 +245,8 @@ def count_io_and_cprofile_inprocess(argv_list, n_variants: int) -> dict:
     counts["mate_calls_per_variant"] = round(counts["bam_mate_calls"] / max(1, n_variants), 2)
     return {
         "wall_sec_profiled": round(wall, 4),
+        "loadavg_before": load_before,
+        "loadavg_after": loadavg(),
         "io_counts": counts,
         "top_tottime": top_tottime[:12],
     }
@@ -367,8 +388,25 @@ with tempfile.TemporaryDirectory(prefix="unfazed_prof_") as tmp:
             )
             results["synthetic_cohorts"]["sv_1020_t1_check"] = {
                 "exit_code": sv1020_proc.returncode,
-                "stderr_tail": "\n".join(sv1020_proc.stderr.strip().splitlines()[-5:]),
+                "stderr_tail": repo_relative(
+                    "\n".join(sv1020_proc.stderr.strip().splitlines()[-5:])
+                ),
             }
+            save_partial()
+
+    if include_synthetic:
+        cohort_dir = root_dir / "bench/work/synthetic_cohort"
+        manifest_p = cohort_dir / "cohort_manifest.json"
+        if manifest_p.exists():
+            cm = json.loads(manifest_p.read_text(encoding="utf-8"))
+            bcf_sites = cm.get("sites_600_full_bcf") or cm["sites_600_islands_bcf"]
+            print("[profile] in-process S1 IO + cProfile snv_1230 (600 samples) -t 1 ...", flush=True)
+            results["s1_io_and_cprofile_t1"]["snv_1230_600samples"] = count_io_and_cprofile_inprocess(
+                ["-d", cm["snv_cohort"]["vcf"], "-s", bcf_sites, "-p", cm["ped"],
+                 "-b", cm["bam_dir"], "-g", "37", "-t", "1", "-o", "bed", "--quiet",
+                 "--outfile", os.path.join(tmp, "syn_snv_cprofile.bed")],
+                cm["snv_cohort"]["n_total_dnms"],
+            )
             save_partial()
 
 out_json.parent.mkdir(parents=True, exist_ok=True)

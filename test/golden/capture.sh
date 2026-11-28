@@ -119,7 +119,9 @@ def run_one(cell: dict, seed: int, threads: int) -> dict:
             "raw_sha256": hashlib.sha256(raw_text.encode("utf-8")).hexdigest() if proc.returncode == 0 else None,
             "normalized_sha256": hashlib.sha256(norm_text.encode("utf-8")).hexdigest() if proc.returncode == 0 else None,
             "normalized_text": norm_text,
-            "stderr_tail": "\n".join(proc.stderr.strip().splitlines()[-5:]),
+            "stderr_tail": "\n".join(proc.stderr.strip().splitlines()[-5:])
+            .replace(str(root_dir) + os.sep, "")
+            .replace(str(Path.home()), "~"),
         }
 
 

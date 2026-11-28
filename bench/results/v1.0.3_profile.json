@@ -365,7 +365,7 @@
     },
     "sv_1020_t1_check": {
       "exit_code": 1,
-      "stderr_tail": "                     ^^^^^^^^^^^^^^^\n  File \"/Users/kartikchundru/dnms/unfazed.worktrees/review-code-in-this-repo-can-we-improve-e697bf/unfazed/informative_site_finder.py\", line 415, in get_close_vars\n    for denovo in vars_by_sample[close_sample][chrom][dn_loc]:\n                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\nKeyError: 17779108"
+      "stderr_tail": "                     ^^^^^^^^^^^^^^^\n  File \"unfazed/informative_site_finder.py\", line 415, in get_close_vars\n    for denovo in vars_by_sample[close_sample][chrom][dn_loc]:\n                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\nKeyError: 17779108"
     }
   },
   "cold_cache": {
