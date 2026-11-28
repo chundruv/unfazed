@@ -1,0 +1,41 @@
+{
+  "exclusion_rules_sha256": "117863edd43f9dc09ddbd3673e5281b7619ab69f268412e739c318ea651c9082",
+  "eval_truth_py_sha256": "ee2b11e6164f4e6ad1d8ae11c73d076428d26ad898aa514d20548c260aa38e31",
+  "file_sha256": {
+    "blocks.json": "7eb28303be855585bb76837812d421ed979215cb20bb906e7e526173f45cadf1",
+    "pseudo_dnms.vcf.gz": "7cc4285f891aa9af67f56f5f31d388bc1f79996279a30f2edc76a290ce567414",
+    "pseudo_dnms_truth.tsv": "15724806f75bc469bb694681cb2c44dc48205ec1cca896d3a4e60d9d3851ca61",
+    "pseudo_dnms_summary.json": "d8503fab1d52ea0514ce98ef637df09c20f668f2e7266809bc21983f5237b21f",
+    "sv_truth.json": "fd4c901946e8782ccbbc75922b1d119d9d5fe5dd4e1509b634d1ada8d39334fd",
+    "sv_truth.tsv": "e2df6d7ccecb8e3966898635cae27ec283092749b0d92c6c34dffe0173886351"
+  },
+  "counts": {
+    "n_blocks": 81,
+    "n_tune_blocks": 41,
+    "n_holdout_blocks": 40,
+    "covered_bp": 4058430,
+    "mean_depth": 32.451355,
+    "median_depth": 32.0,
+    "legacy_concordant_upper_len": 861.0,
+    "m_edge": 1163,
+    "n_snv_pseudo_dnms": 2784,
+    "n_indel_pseudo_dnms": 261,
+    "n_total_pseudo_dnms": 3045,
+    "n_sv_informative_rows": 38,
+    "n_sv_events": 31,
+    "sv_events_by_svtype": {
+      "DEL": 30,
+      "DUP": 1
+    }
+  },
+  "self_exclusion_proof": {
+    "n_checked_dnms": 3045,
+    "modes_verified": [
+      "find",
+      "find_many"
+    ],
+    "n_own_record_leaks": 0,
+    "self_exclusion_proven": true,
+    "n_interior_snvs_in_ge20bp_deletions": 0
+  }
+}
