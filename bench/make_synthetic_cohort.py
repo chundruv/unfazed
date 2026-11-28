@@ -25,6 +25,7 @@ import os
 import random
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -51,9 +52,6 @@ def copy_file_distinct_inode(src: Path, dst: Path) -> None:
         if res.returncode == 0 and dst.exists():
             return
     shutil.copyfile(str(src), str(dst))
-
-
-import sys
 
 
 def make_sample_names(n_trios: int = 20, total_samples: int = TOTAL_BCF_SAMPLES) -> Tuple[List[str], List[Tuple[str, str, str]]]:
