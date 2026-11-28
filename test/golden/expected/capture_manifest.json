@@ -1,0 +1,1233 @@
+{
+  "captured_against_version": "1.0.3",
+  "runs_per_cell": 6,
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "threads_tested": [
+    1,
+    2
+  ],
+  "n_total_cells": 17,
+  "n_frozen_cells": 16,
+  "cells": [
+    {
+      "id": "snv_vcf_to_vcf",
+      "file": "snv_vcf_to_vcf.vcf",
+      "format": "vcf",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "vcf",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346",
+          "normalized_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346",
+          "normalized_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346",
+          "normalized_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346",
+          "normalized_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346",
+          "normalized_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346",
+          "normalized_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346"
+        }
+      ]
+    },
+    {
+      "id": "snv_vcf_to_vcf_ambig",
+      "file": "snv_vcf_to_vcf_ambig.vcf",
+      "format": "vcf",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "vcf",
+        "--include-ambiguous",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "5fa90fadc82701cbf090e02b1b6dbfb462f386664a8522870db8a4c10bfd15b8",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "5fa90fadc82701cbf090e02b1b6dbfb462f386664a8522870db8a4c10bfd15b8",
+          "normalized_sha256": "5fa90fadc82701cbf090e02b1b6dbfb462f386664a8522870db8a4c10bfd15b8"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "5fa90fadc82701cbf090e02b1b6dbfb462f386664a8522870db8a4c10bfd15b8",
+          "normalized_sha256": "5fa90fadc82701cbf090e02b1b6dbfb462f386664a8522870db8a4c10bfd15b8"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "5fa90fadc82701cbf090e02b1b6dbfb462f386664a8522870db8a4c10bfd15b8",
+          "normalized_sha256": "5fa90fadc82701cbf090e02b1b6dbfb462f386664a8522870db8a4c10bfd15b8"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "5fa90fadc82701cbf090e02b1b6dbfb462f386664a8522870db8a4c10bfd15b8",
+          "normalized_sha256": "5fa90fadc82701cbf090e02b1b6dbfb462f386664a8522870db8a4c10bfd15b8"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "5fa90fadc82701cbf090e02b1b6dbfb462f386664a8522870db8a4c10bfd15b8",
+          "normalized_sha256": "5fa90fadc82701cbf090e02b1b6dbfb462f386664a8522870db8a4c10bfd15b8"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "5fa90fadc82701cbf090e02b1b6dbfb462f386664a8522870db8a4c10bfd15b8",
+          "normalized_sha256": "5fa90fadc82701cbf090e02b1b6dbfb462f386664a8522870db8a4c10bfd15b8"
+        }
+      ]
+    },
+    {
+      "id": "snv_vcf_to_bed",
+      "file": "snv_vcf_to_bed.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": false,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+      "variance_note": "Raw output varies across PYTHONHASHSEED/threads due to set-ordered read lists in v1.0.3; normalized output is 100% identical across all 6 captures.",
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "01acaf7b9ab38a2379712dd8f7250e30d4fa4c17d8b4ac98055190ebbe64033b",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "1843c561d36423ddc648282e6ab94fc14df0aeeb7a84e07b3d33aec11fd84f76",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "dca9d65417c574712a686591984197a74b07e5da1fd82055f2aa7e90197fa25a",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "01acaf7b9ab38a2379712dd8f7250e30d4fa4c17d8b4ac98055190ebbe64033b",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "1843c561d36423ddc648282e6ab94fc14df0aeeb7a84e07b3d33aec11fd84f76",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "dca9d65417c574712a686591984197a74b07e5da1fd82055f2aa7e90197fa25a",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        }
+      ]
+    },
+    {
+      "id": "snv_vcf_to_bed_ambig",
+      "file": "snv_vcf_to_bed_ambig.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--include-ambiguous",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": false,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+      "variance_note": "Raw output varies across PYTHONHASHSEED/threads due to set-ordered read lists in v1.0.3; normalized output is 100% identical across all 6 captures.",
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "8652d1f5f201456c1e73f4f320f7a32bb540a7e0f003489ed6bd0fd94fcf082b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "2b1acb3e191c7435ccc5e1327701b333a4faa1730402bfe00577c38108de3bc0",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "c78b13489120bb46438dc2e3b1d6a548b0ad188bcba17b364fcf70e1ad11f26f",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "8652d1f5f201456c1e73f4f320f7a32bb540a7e0f003489ed6bd0fd94fcf082b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "2b1acb3e191c7435ccc5e1327701b333a4faa1730402bfe00577c38108de3bc0",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "c78b13489120bb46438dc2e3b1d6a548b0ad188bcba17b364fcf70e1ad11f26f",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        }
+      ]
+    },
+    {
+      "id": "snv_bed_to_bed",
+      "file": "snv_bed_to_bed.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.bed",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": false,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+      "variance_note": "Raw output varies across PYTHONHASHSEED/threads due to set-ordered read lists in v1.0.3; normalized output is 100% identical across all 6 captures.",
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "01acaf7b9ab38a2379712dd8f7250e30d4fa4c17d8b4ac98055190ebbe64033b",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "1843c561d36423ddc648282e6ab94fc14df0aeeb7a84e07b3d33aec11fd84f76",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "dca9d65417c574712a686591984197a74b07e5da1fd82055f2aa7e90197fa25a",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "01acaf7b9ab38a2379712dd8f7250e30d4fa4c17d8b4ac98055190ebbe64033b",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "1843c561d36423ddc648282e6ab94fc14df0aeeb7a84e07b3d33aec11fd84f76",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "dca9d65417c574712a686591984197a74b07e5da1fd82055f2aa7e90197fa25a",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        }
+      ]
+    },
+    {
+      "id": "snv_bed_to_bed_ambig",
+      "file": "snv_bed_to_bed_ambig.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.bed",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--include-ambiguous",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": false,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+      "variance_note": "Raw output varies across PYTHONHASHSEED/threads due to set-ordered read lists in v1.0.3; normalized output is 100% identical across all 6 captures.",
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "8652d1f5f201456c1e73f4f320f7a32bb540a7e0f003489ed6bd0fd94fcf082b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "2b1acb3e191c7435ccc5e1327701b333a4faa1730402bfe00577c38108de3bc0",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "c78b13489120bb46438dc2e3b1d6a548b0ad188bcba17b364fcf70e1ad11f26f",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "8652d1f5f201456c1e73f4f320f7a32bb540a7e0f003489ed6bd0fd94fcf082b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "2b1acb3e191c7435ccc5e1327701b333a4faa1730402bfe00577c38108de3bc0",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "c78b13489120bb46438dc2e3b1d6a548b0ad188bcba17b364fcf70e1ad11f26f",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        }
+      ]
+    },
+    {
+      "id": "sv_vcf_to_vcf",
+      "file": "sv_vcf_to_vcf.vcf",
+      "format": "vcf",
+      "args": [
+        "-d",
+        "test/data/trio_hets_svs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "vcf",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "0e38fe94e6374797463af595b00132df422dc59447ad9e5c0ed05dc108744569",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "0e38fe94e6374797463af595b00132df422dc59447ad9e5c0ed05dc108744569",
+          "normalized_sha256": "0e38fe94e6374797463af595b00132df422dc59447ad9e5c0ed05dc108744569"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "0e38fe94e6374797463af595b00132df422dc59447ad9e5c0ed05dc108744569",
+          "normalized_sha256": "0e38fe94e6374797463af595b00132df422dc59447ad9e5c0ed05dc108744569"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "0e38fe94e6374797463af595b00132df422dc59447ad9e5c0ed05dc108744569",
+          "normalized_sha256": "0e38fe94e6374797463af595b00132df422dc59447ad9e5c0ed05dc108744569"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "0e38fe94e6374797463af595b00132df422dc59447ad9e5c0ed05dc108744569",
+          "normalized_sha256": "0e38fe94e6374797463af595b00132df422dc59447ad9e5c0ed05dc108744569"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "0e38fe94e6374797463af595b00132df422dc59447ad9e5c0ed05dc108744569",
+          "normalized_sha256": "0e38fe94e6374797463af595b00132df422dc59447ad9e5c0ed05dc108744569"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "0e38fe94e6374797463af595b00132df422dc59447ad9e5c0ed05dc108744569",
+          "normalized_sha256": "0e38fe94e6374797463af595b00132df422dc59447ad9e5c0ed05dc108744569"
+        }
+      ]
+    },
+    {
+      "id": "sv_vcf_to_vcf_ambig",
+      "file": "sv_vcf_to_vcf_ambig.vcf",
+      "format": "vcf",
+      "args": [
+        "-d",
+        "test/data/trio_hets_svs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "vcf",
+        "--include-ambiguous",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "a5b56e013c0702848b22af6420f8d480a6902c8afaa19c2900943e7670f4de8f",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "a5b56e013c0702848b22af6420f8d480a6902c8afaa19c2900943e7670f4de8f",
+          "normalized_sha256": "a5b56e013c0702848b22af6420f8d480a6902c8afaa19c2900943e7670f4de8f"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "a5b56e013c0702848b22af6420f8d480a6902c8afaa19c2900943e7670f4de8f",
+          "normalized_sha256": "a5b56e013c0702848b22af6420f8d480a6902c8afaa19c2900943e7670f4de8f"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "a5b56e013c0702848b22af6420f8d480a6902c8afaa19c2900943e7670f4de8f",
+          "normalized_sha256": "a5b56e013c0702848b22af6420f8d480a6902c8afaa19c2900943e7670f4de8f"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "a5b56e013c0702848b22af6420f8d480a6902c8afaa19c2900943e7670f4de8f",
+          "normalized_sha256": "a5b56e013c0702848b22af6420f8d480a6902c8afaa19c2900943e7670f4de8f"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "a5b56e013c0702848b22af6420f8d480a6902c8afaa19c2900943e7670f4de8f",
+          "normalized_sha256": "a5b56e013c0702848b22af6420f8d480a6902c8afaa19c2900943e7670f4de8f"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "a5b56e013c0702848b22af6420f8d480a6902c8afaa19c2900943e7670f4de8f",
+          "normalized_sha256": "a5b56e013c0702848b22af6420f8d480a6902c8afaa19c2900943e7670f4de8f"
+        }
+      ]
+    },
+    {
+      "id": "sv_vcf_to_bed",
+      "file": "sv_vcf_to_bed.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_svs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": false,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "57fe301af6be82d97d90da7447d668c36617f9c43b84411dbf15cc9dd27ea92a",
+      "variance_note": "Raw output varies across PYTHONHASHSEED/threads due to set-ordered read lists in v1.0.3; normalized output is 100% identical across all 6 captures.",
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "fb51d91d2c45b35c1021adc9400fe9dd6c1e248b5649252d2fb027880d7ac1a0",
+          "normalized_sha256": "57fe301af6be82d97d90da7447d668c36617f9c43b84411dbf15cc9dd27ea92a"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "095bf19771b9d20c49b1f986e12f1068f7f4382f19679f7d59af975fcf67667f",
+          "normalized_sha256": "57fe301af6be82d97d90da7447d668c36617f9c43b84411dbf15cc9dd27ea92a"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "981109ed6d1184bb0add056015a409ad8857f00a61fe76bd7b12e845a0362c15",
+          "normalized_sha256": "57fe301af6be82d97d90da7447d668c36617f9c43b84411dbf15cc9dd27ea92a"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "fb51d91d2c45b35c1021adc9400fe9dd6c1e248b5649252d2fb027880d7ac1a0",
+          "normalized_sha256": "57fe301af6be82d97d90da7447d668c36617f9c43b84411dbf15cc9dd27ea92a"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "095bf19771b9d20c49b1f986e12f1068f7f4382f19679f7d59af975fcf67667f",
+          "normalized_sha256": "57fe301af6be82d97d90da7447d668c36617f9c43b84411dbf15cc9dd27ea92a"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "981109ed6d1184bb0add056015a409ad8857f00a61fe76bd7b12e845a0362c15",
+          "normalized_sha256": "57fe301af6be82d97d90da7447d668c36617f9c43b84411dbf15cc9dd27ea92a"
+        }
+      ]
+    },
+    {
+      "id": "sv_vcf_to_bed_ambig",
+      "file": "sv_vcf_to_bed_ambig.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_svs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--include-ambiguous",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": false,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "4b3ee06dbfd92a9e30c35e59873ccb06e0d8dcad2680bb1a59385cf630cbf36f",
+      "variance_note": "Raw output varies across PYTHONHASHSEED/threads due to set-ordered read lists in v1.0.3; normalized output is 100% identical across all 6 captures.",
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "d15ab9bce347d3df22e3ff634b21731ba2cf3f58dc34a064881877e1ba75c210",
+          "normalized_sha256": "4b3ee06dbfd92a9e30c35e59873ccb06e0d8dcad2680bb1a59385cf630cbf36f"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "27ac6eed11392ed089cf5533ab20dbacf1ee44756c295f61b1eeea987180f767",
+          "normalized_sha256": "4b3ee06dbfd92a9e30c35e59873ccb06e0d8dcad2680bb1a59385cf630cbf36f"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "2de5dfeaf84f6f79418ac9788e1bd0cfc9a1e2b44439cc75610abb64e5e8d2e1",
+          "normalized_sha256": "4b3ee06dbfd92a9e30c35e59873ccb06e0d8dcad2680bb1a59385cf630cbf36f"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "d15ab9bce347d3df22e3ff634b21731ba2cf3f58dc34a064881877e1ba75c210",
+          "normalized_sha256": "4b3ee06dbfd92a9e30c35e59873ccb06e0d8dcad2680bb1a59385cf630cbf36f"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "27ac6eed11392ed089cf5533ab20dbacf1ee44756c295f61b1eeea987180f767",
+          "normalized_sha256": "4b3ee06dbfd92a9e30c35e59873ccb06e0d8dcad2680bb1a59385cf630cbf36f"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "2de5dfeaf84f6f79418ac9788e1bd0cfc9a1e2b44439cc75610abb64e5e8d2e1",
+          "normalized_sha256": "4b3ee06dbfd92a9e30c35e59873ccb06e0d8dcad2680bb1a59385cf630cbf36f"
+        }
+      ]
+    },
+    {
+      "id": "sv_bed_to_bed",
+      "file": "sv_bed_to_bed.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_svs_chr22.bed",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": false,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "57fe301af6be82d97d90da7447d668c36617f9c43b84411dbf15cc9dd27ea92a",
+      "variance_note": "Raw output varies across PYTHONHASHSEED/threads due to set-ordered read lists in v1.0.3; normalized output is 100% identical across all 6 captures.",
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "fb51d91d2c45b35c1021adc9400fe9dd6c1e248b5649252d2fb027880d7ac1a0",
+          "normalized_sha256": "57fe301af6be82d97d90da7447d668c36617f9c43b84411dbf15cc9dd27ea92a"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "095bf19771b9d20c49b1f986e12f1068f7f4382f19679f7d59af975fcf67667f",
+          "normalized_sha256": "57fe301af6be82d97d90da7447d668c36617f9c43b84411dbf15cc9dd27ea92a"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "981109ed6d1184bb0add056015a409ad8857f00a61fe76bd7b12e845a0362c15",
+          "normalized_sha256": "57fe301af6be82d97d90da7447d668c36617f9c43b84411dbf15cc9dd27ea92a"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "fb51d91d2c45b35c1021adc9400fe9dd6c1e248b5649252d2fb027880d7ac1a0",
+          "normalized_sha256": "57fe301af6be82d97d90da7447d668c36617f9c43b84411dbf15cc9dd27ea92a"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "095bf19771b9d20c49b1f986e12f1068f7f4382f19679f7d59af975fcf67667f",
+          "normalized_sha256": "57fe301af6be82d97d90da7447d668c36617f9c43b84411dbf15cc9dd27ea92a"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "981109ed6d1184bb0add056015a409ad8857f00a61fe76bd7b12e845a0362c15",
+          "normalized_sha256": "57fe301af6be82d97d90da7447d668c36617f9c43b84411dbf15cc9dd27ea92a"
+        }
+      ]
+    },
+    {
+      "id": "sv_bed_to_bed_ambig",
+      "file": "sv_bed_to_bed_ambig.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_svs_chr22.bed",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--include-ambiguous",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": false,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "4b3ee06dbfd92a9e30c35e59873ccb06e0d8dcad2680bb1a59385cf630cbf36f",
+      "variance_note": "Raw output varies across PYTHONHASHSEED/threads due to set-ordered read lists in v1.0.3; normalized output is 100% identical across all 6 captures.",
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "d15ab9bce347d3df22e3ff634b21731ba2cf3f58dc34a064881877e1ba75c210",
+          "normalized_sha256": "4b3ee06dbfd92a9e30c35e59873ccb06e0d8dcad2680bb1a59385cf630cbf36f"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "27ac6eed11392ed089cf5533ab20dbacf1ee44756c295f61b1eeea987180f767",
+          "normalized_sha256": "4b3ee06dbfd92a9e30c35e59873ccb06e0d8dcad2680bb1a59385cf630cbf36f"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "2de5dfeaf84f6f79418ac9788e1bd0cfc9a1e2b44439cc75610abb64e5e8d2e1",
+          "normalized_sha256": "4b3ee06dbfd92a9e30c35e59873ccb06e0d8dcad2680bb1a59385cf630cbf36f"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "d15ab9bce347d3df22e3ff634b21731ba2cf3f58dc34a064881877e1ba75c210",
+          "normalized_sha256": "4b3ee06dbfd92a9e30c35e59873ccb06e0d8dcad2680bb1a59385cf630cbf36f"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "27ac6eed11392ed089cf5533ab20dbacf1ee44756c295f61b1eeea987180f767",
+          "normalized_sha256": "4b3ee06dbfd92a9e30c35e59873ccb06e0d8dcad2680bb1a59385cf630cbf36f"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "2de5dfeaf84f6f79418ac9788e1bd0cfc9a1e2b44439cc75610abb64e5e8d2e1",
+          "normalized_sha256": "4b3ee06dbfd92a9e30c35e59873ccb06e0d8dcad2680bb1a59385cf630cbf36f"
+        }
+      ]
+    },
+    {
+      "id": "snv_vcf_to_bed_multiread",
+      "file": "snv_vcf_to_bed_multiread.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--multiread-proc-min",
+        "1",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": false,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+      "variance_note": "Raw output varies across PYTHONHASHSEED/threads due to set-ordered read lists in v1.0.3; normalized output is 100% identical across all 6 captures.",
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "01acaf7b9ab38a2379712dd8f7250e30d4fa4c17d8b4ac98055190ebbe64033b",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "1843c561d36423ddc648282e6ab94fc14df0aeeb7a84e07b3d33aec11fd84f76",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "dca9d65417c574712a686591984197a74b07e5da1fd82055f2aa7e90197fa25a",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "01acaf7b9ab38a2379712dd8f7250e30d4fa4c17d8b4ac98055190ebbe64033b",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "1843c561d36423ddc648282e6ab94fc14df0aeeb7a84e07b3d33aec11fd84f76",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "dca9d65417c574712a686591984197a74b07e5da1fd82055f2aa7e90197fa25a",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        }
+      ]
+    },
+    {
+      "id": "snv_vcf_to_vcf_multiread",
+      "file": "snv_vcf_to_vcf_multiread.vcf",
+      "format": "vcf",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "vcf",
+        "--multiread-proc-min",
+        "1",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346",
+          "normalized_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346",
+          "normalized_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346",
+          "normalized_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346",
+          "normalized_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346",
+          "normalized_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346",
+          "normalized_sha256": "9d0e3506887be1314325aaefd08c67f4db9431b3fe5d19f91ce584434b998346"
+        }
+      ]
+    },
+    {
+      "id": "sv_vcf_to_bed_multiread",
+      "file": "sv_vcf_to_bed_multiread.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_svs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--multiread-proc-min",
+        "1",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": false,
+      "all_succeeded": false,
+      "raw_deterministic": false,
+      "normalized_deterministic": false,
+      "expected_normalized_sha256": null,
+      "variance_note": "Not frozen in v1.0.3 because runs failed/diverged: (t=1,seed=0): exit=1                      ^^^^^^^^^^^^^^^\n  File \"/Users/kartikchundru/dnms/unfazed.worktrees/review-code-in-this-repo-can-we-improve-e697bf/unfazed/informative_site_finder.py\", line 415, in get_close_vars\n    for denovo in vars_by_sample[close_sample][chrom][dn_loc]:\n                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\nKeyError: 17779108; (t=1,seed=1): exit=1                      ^^^^^^^^^^^^^^^\n  File \"/Users/kartikchundru/dnms/unfazed.worktrees/review-code-in-this-repo-can-we-improve-e697bf/unfazed/informative_site_finder.py\", line 415, in get_close_vars\n    for denovo in vars_by_sample[close_sample][chrom][dn_loc]:\n                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\nKeyError: 17779108; (t=1,seed=2): exit=1                      ^^^^^^^^^^^^^^^\n  File \"/Users/kartikchundru/dnms/unfazed.worktrees/review-code-in-this-repo-can-we-improve-e697bf/unfazed/informative_site_finder.py\", line 415, in get_close_vars\n    for denovo in vars_by_sample[close_sample][chrom][dn_loc]:\n                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\nKeyError: 17779108",
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 1,
+          "raw_sha256": null,
+          "normalized_sha256": null
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 1,
+          "raw_sha256": null,
+          "normalized_sha256": null
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 1,
+          "raw_sha256": null,
+          "normalized_sha256": null
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "bb5745a224359a4bc2162c7eac46955bb47486381e841e18a513e67dd4f86f28",
+          "normalized_sha256": "b00a1446934d327fa63ea7c554cf792ee78d16b8fae8ed8ef78c8571020218e4"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "1a6991880fad48e9f0abfc98c98673f6521f401c1d96b73406682e6f28d1f39a",
+          "normalized_sha256": "b00a1446934d327fa63ea7c554cf792ee78d16b8fae8ed8ef78c8571020218e4"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "81142f7447ab68de89456f42416601da515a55c9f63d72bf41c3c8871110243d",
+          "normalized_sha256": "b00a1446934d327fa63ea7c554cf792ee78d16b8fae8ed8ef78c8571020218e4"
+        }
+      ]
+    },
+    {
+      "id": "autophase_snv_vcf_to_bed",
+      "file": "autophase_snv_vcf_to_bed.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/autophase_dnm.vcf.gz",
+        "-s",
+        "test/data/autophase_sites.vcf.gz",
+        "-p",
+        "test/data/autophase.trio.ped",
+        "-g",
+        "37",
+        "-o",
+        "bed",
+        "--verbose",
+        "--quiet",
+        "--bam-pairs",
+        "NA0000:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        }
+      ]
+    },
+    {
+      "id": "autophase_snv_vcf_to_bed_multiread",
+      "file": "autophase_snv_vcf_to_bed_multiread.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/autophase_dnm.vcf.gz",
+        "-s",
+        "test/data/autophase_sites.vcf.gz",
+        "-p",
+        "test/data/autophase.trio.ped",
+        "-g",
+        "37",
+        "-o",
+        "bed",
+        "--verbose",
+        "--multiread-proc-min",
+        "1",
+        "--quiet",
+        "--bam-pairs",
+        "NA0000:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        }
+      ]
+    }
+  ]
+}
