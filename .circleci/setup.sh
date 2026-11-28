@@ -39,7 +39,11 @@ if [[ ! -d "$WORKSPACE/anaconda" ]]; then
     bash "${installer}" -b -p "$WORKSPACE/anaconda"
     rm -f "${installer}"
 
-    conda install -y -c conda-forge python=3.12 wget bcftools htslib
+    # conda-forge only: --override-channels keeps the Anaconda `defaults` channel
+    # (Terms-of-Service prompt in non-interactive runs) out of the solve. No
+    # bcftools/htslib here: they live on bioconda, and the harness uses pysam's
+    # bundled htslib (make_synthetic_cohort falls back to pysam.bcftools).
+    conda install -y --override-channels -c conda-forge python=3.12 wget
     pip install --upgrade pip setuptools wheel
     pip install -r requirements-dev.txt
 fi
