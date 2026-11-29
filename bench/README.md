@@ -145,7 +145,7 @@ Then gate it in Python with `check_a1_gate(step5, v103)` or `check_a2_or_a4_gate
 
 `bench/truth/ablate.py` holds the pre-registered rule as constants (switch order, the four safety switches, gain = Δ`n_concordant` ≥ max(2, ⌈1% of the current set's `n_phased`⌉) in some stratum with paired block-bootstrap 95% lower bound ≥ 0, safety = no stratum loses a concordant call or gains a discordant one, and A2 against the current set). It phases only tune rows (inputs are subset before phasing), refuses to decide unless the all-off run equals `step5_truth_full.json` item for item, and records A2 against Step 5 for every cumulative state. Marginal runs and the two template-chaining parameter variants are descriptive only. Defaults stay off until Step 8.
 
-Recorded result (`bench/results/step6_ablation_tune.json`, tune blocks, full depth):
+Recorded result (`bench/results/step6_ablation_tune.json`, tune blocks, full depth). The JSON was regenerated after the review-round fixes (template-level reads for overlapping pairs and the multi-SNP check, FR-only overlapping pairs, `indel-cigar` template rules and shifted SNV window, exact-overlap `primary-mate`); every decision and count was identical to the first run:
 
 | Stratum | All off (= Step 5) conc / disc of phased | Selected set conc / disc of phased |
 |---|---:|---:|
