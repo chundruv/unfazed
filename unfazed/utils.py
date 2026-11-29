@@ -1,12 +1,20 @@
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+import os
+import threading
+from typing import Any, Dict, FrozenSet, Iterable, Iterator, List, Optional, Tuple
+
+import cyvcf2
+import pysam
 
 HOM_ALT = 3
-GT_UNKNOWN = 2 #this isn't used, just stated for clarity
+GT_UNKNOWN = 2  # this isn't used, just stated for clarity
 HET = 1
 HOM_REF = 0
 SEX_KEY = {"male": 1, "female": 2}
 VCF_TYPES = ["vcf", "vcf.gz", "bcf"]
 SV_TYPES = ["DEL", "DUP", "INV", "CNV", "DUP:TANDEM", "DEL:ME", "CPX", "CTX"]
-SNV_TYPES = ["POINT","SNV","INDEL"]
+SNV_TYPES = ["POINT", "SNV", "INDEL"]
 LABELS = ["chrom", "start", "end", "kid", "vartype"]
 QUIET_MODE = False
 # pysam.readthedocs.io/en/latest/api.html#pysam.AlignedSegment.cigartuples
@@ -43,11 +51,490 @@ grch38_par2 = {
 }
 
 
-def get_prefix(vcf):
-    chrom_prefix = ""
+# Step 5 defect-fix switches (all False in Steps 2-4 so output matches v1.0.3; enabled in Step 5).
+DEFAULT_FIXES: Dict[str, bool] = {
+    "fix-par": False,
+    "fix-sv-autophase": False,
+    "fix-ab-contradiction": False,
+    "fix-refalt": False,
+    "fix-dup-check": False,
+    "fix-io-gt": False,
+}
+
+# Step 6 read-selection and heuristic switches (all False until Step 8 freeze).
+DEFAULT_HEURISTICS: Dict[str, bool] = {
+    "fragment-length": False,
+    "cigar-qc": False,
+    "sv-banned-reads": False,
+    "primary-mate": False,
+    "sv-pair-model": False,
+    "sv-site-windows": False,
+    "cnv-kid-quality": False,
+    "het-site-kid-quality": False,
+    "site-base-quality": False,
+    "overlapping-pairs": False,
+    "multisnp-allele-check": False,
+    "template-chaining": False,
+    "indel-cigar": False,
+    "max-reads": False,
+    "strict-ambig-both": False,
+}
+
+
+class FrozenSwitchMap(Mapping):
+    """Immutable, hashable, picklable mapping of boolean switch flags."""
+
+    __slots__ = ("_items", "_dict")
+
+    def __init__(
+        self,
+        values: Optional[Mapping[str, bool]] = None,
+        defaults: Optional[Mapping[str, bool]] = None,
+    ) -> None:
+        merged: Dict[str, bool] = {}
+        if defaults is not None:
+            for k, v in defaults.items():
+                merged[str(k)] = bool(v)
+        if values is not None:
+            if isinstance(values, Mapping):
+                it = values.items()
+            else:
+                it = values
+            for k, v in it:
+                merged[str(k)] = bool(v)
+        items = tuple(sorted(merged.items()))
+        object.__setattr__(self, "_items", items)
+        object.__setattr__(self, "_dict", dict(items))
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError("FrozenSwitchMap is immutable")
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError("FrozenSwitchMap is immutable")
+
+    def __getitem__(self, key: str) -> bool:
+        return self._dict[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._dict)
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+    def __eq__(self, other: Any) -> bool:
+        if isinstance(other, FrozenSwitchMap):
+            return self._items == other._items
+        if isinstance(other, Mapping):
+            return self._dict == {str(k): bool(v) for k, v in other.items()}
+        return NotImplemented
+
+    def __hash__(self) -> int:
+        return hash(self._items)
+
+    def __repr__(self) -> str:
+        return f"FrozenSwitchMap({dict(self._items)!r})"
+
+    def __reduce__(self) -> Tuple[Any, Tuple[Dict[str, bool]]]:
+        return (FrozenSwitchMap, (dict(self._items),))
+
+
+def _coerce_float_pair(val: Any) -> Tuple[float, float]:
+    if isinstance(val, str):
+        parts = [float(x) for x in val.split(":")]
+    else:
+        parts = [float(x) for x in val]
+    if len(parts) != 2:
+        raise ValueError(f"Expected 2-element allele-balance range, got {val!r}")
+    return (parts[0], parts[1])
+
+
+def _coerce_bam_pairs(val: Any) -> Tuple[Tuple[str, str], ...]:
+    if not val:
+        return ()
+    out: List[Tuple[str, str]] = []
+    for item in val:
+        if isinstance(item, str):
+            parts = item.split(":", 1)
+        else:
+            parts = list(item)
+        if len(parts) != 2:
+            raise ValueError(f"Invalid bam pair: {item!r}")
+        out.append((str(parts[0]), str(parts[1])))
+    return tuple(out)
+
+
+@dataclass(frozen=True)
+class PhasingConfig:
+    """Immutable configuration replacing module globals across Unfazed."""
+
+    dnms: str = ""
+    sites: str = ""
+    ped: str = ""
+    bam_dir: Optional[str] = None
+    bam_pairs: Tuple[Tuple[str, str], ...] = ()
+    threads: int = 2
+    output_type: Optional[str] = None
+    include_ambiguous: bool = False
+    verbose: bool = False
+    outfile: str = "/dev/stdout"
+    reference: Optional[str] = None
+    build: str = "37"
+    no_extended: bool = False
+    multiread_proc_min: int = 1000
+    quiet: bool = False
+    min_gt_qual: int = 20
+    min_depth: int = 10
+    ab_homref: Tuple[float, float] = (0.0, 0.2)
+    ab_homalt: Tuple[float, float] = (0.8, 1.0)
+    ab_het: Tuple[float, float] = (0.2, 0.8)
+    evidence_min_ratio: float = 10
+    search_dist: int = 5000
+    insert_size_max_sample: int = 1000000
+    min_map_qual: int = 1
+    stdevs: int = 3
+    readlen: int = 151
+    split_error_margin: int = 5
+    max_reads: int = 100
+    fixes: FrozenSwitchMap = field(
+        default_factory=lambda: FrozenSwitchMap(defaults=DEFAULT_FIXES)
+    )
+    heuristics: FrozenSwitchMap = field(
+        default_factory=lambda: FrozenSwitchMap(defaults=DEFAULT_HEURISTICS)
+    )
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "bam_pairs", _coerce_bam_pairs(self.bam_pairs))
+        object.__setattr__(self, "ab_homref", _coerce_float_pair(self.ab_homref))
+        object.__setattr__(self, "ab_homalt", _coerce_float_pair(self.ab_homalt))
+        object.__setattr__(self, "ab_het", _coerce_float_pair(self.ab_het))
+        if not isinstance(self.fixes, FrozenSwitchMap):
+            object.__setattr__(
+                self, "fixes", FrozenSwitchMap(self.fixes, defaults=DEFAULT_FIXES)
+            )
+        elif set(DEFAULT_FIXES).difference(self.fixes.keys()):
+            object.__setattr__(
+                self, "fixes", FrozenSwitchMap(self.fixes, defaults=DEFAULT_FIXES)
+            )
+        if not isinstance(self.heuristics, FrozenSwitchMap):
+            object.__setattr__(
+                self,
+                "heuristics",
+                FrozenSwitchMap(self.heuristics, defaults=DEFAULT_HEURISTICS),
+            )
+        elif set(DEFAULT_HEURISTICS).difference(self.heuristics.keys()):
+            object.__setattr__(
+                self,
+                "heuristics",
+                FrozenSwitchMap(self.heuristics, defaults=DEFAULT_HEURISTICS),
+            )
+
+    @classmethod
+    def from_args(cls, args: Any) -> "PhasingConfig":
+        return cls(
+            dnms=getattr(args, "dnms", ""),
+            sites=getattr(args, "sites", ""),
+            ped=getattr(args, "ped", ""),
+            bam_dir=getattr(args, "bam_dir", None),
+            bam_pairs=getattr(args, "bam_pairs", None) or (),
+            threads=int(getattr(args, "threads", 2)),
+            output_type=getattr(args, "output_type", None),
+            include_ambiguous=bool(getattr(args, "include_ambiguous", False)),
+            verbose=bool(getattr(args, "verbose", False)),
+            outfile=getattr(args, "outfile", "/dev/stdout"),
+            reference=getattr(args, "reference", None),
+            build=str(getattr(args, "build", "37")),
+            no_extended=bool(getattr(args, "no_extended", False)),
+            multiread_proc_min=int(getattr(args, "multiread_proc_min", 1000)),
+            quiet=bool(getattr(args, "quiet", False)),
+            min_gt_qual=int(getattr(args, "min_gt_qual", 20)),
+            min_depth=int(getattr(args, "min_depth", 10)),
+            ab_homref=getattr(args, "ab_homref", (0.0, 0.2)),
+            ab_homalt=getattr(args, "ab_homalt", (0.8, 1.0)),
+            ab_het=getattr(args, "ab_het", (0.2, 0.8)),
+            evidence_min_ratio=getattr(args, "evidence_min_ratio", 10),
+            search_dist=int(getattr(args, "search_dist", 5000)),
+            insert_size_max_sample=int(getattr(args, "insert_size_max_sample", 1000000)),
+            min_map_qual=int(getattr(args, "min_map_qual", 1)),
+            stdevs=int(getattr(args, "stdevs", 3)),
+            readlen=int(getattr(args, "readlen", 151)),
+            split_error_margin=int(getattr(args, "split_error_margin", 5)),
+            max_reads=int(getattr(args, "max_reads", 100)),
+        )
+
+    def fix_enabled(self, name: str) -> bool:
+        return bool(self.fixes.get(name, False))
+
+    def heuristic_enabled(self, name: str) -> bool:
+        return bool(self.heuristics.get(name, False))
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "dnms": self.dnms,
+            "sites": self.sites,
+            "ped": self.ped,
+            "bam_dir": self.bam_dir,
+            "bam_pairs": [list(p) for p in self.bam_pairs],
+            "threads": self.threads,
+            "output_type": self.output_type,
+            "include_ambiguous": self.include_ambiguous,
+            "verbose": self.verbose,
+            "outfile": self.outfile,
+            "reference": self.reference,
+            "build": self.build,
+            "no_extended": self.no_extended,
+            "multiread_proc_min": self.multiread_proc_min,
+            "quiet": self.quiet,
+            "min_gt_qual": self.min_gt_qual,
+            "min_depth": self.min_depth,
+            "ab_homref": list(self.ab_homref),
+            "ab_homalt": list(self.ab_homalt),
+            "ab_het": list(self.ab_het),
+            "evidence_min_ratio": self.evidence_min_ratio,
+            "search_dist": self.search_dist,
+            "insert_size_max_sample": self.insert_size_max_sample,
+            "min_map_qual": self.min_map_qual,
+            "stdevs": self.stdevs,
+            "readlen": self.readlen,
+            "split_error_margin": self.split_error_margin,
+            "max_reads": self.max_reads,
+            "fixes": dict(self.fixes),
+            "heuristics": dict(self.heuristics),
+        }
+
+
+def strip_chr(chrom: str) -> str:
+    """Remove a leading 'chr' prefix (case-insensitive) without stripping trailing chars."""
+    s = str(chrom)
+    if len(s) >= 3 and s[:3].lower() == "chr":
+        return s[3:]
+    return s
+
+
+def clamp_tabix_interval(start: int, end: int) -> Tuple[int, int]:
+    """Clamp 1-based closed tabix query coordinates to >= 1."""
+    s = max(1, int(start))
+    e = max(s, int(end))
+    return (s, e)
+
+
+def clamp_bam_interval(start: int, end: int) -> Tuple[int, int]:
+    """Clamp 0-based half-open pysam fetch coordinates to >= 0."""
+    s = max(0, int(start))
+    e = max(s, int(end))
+    return (s, e)
+
+
+def sort_site_strings(sites: Iterable[str]) -> List[str]:
+    """Sort site coordinate strings numerically (preserving multiplicity)."""
+
+    def _key(tok: str) -> Tuple[int, int, str]:
+        try:
+            return (0, int(tok), tok)
+        except ValueError:
+            return (1, 0, tok)
+
+    return sorted(sites, key=_key)
+
+
+class ContigResolver:
+    """Resolve query chromosome names ('22' vs 'chr22') against file header contigs."""
+
+    def __init__(
+        self, seqnames: Iterable[str], has_header_contigs: bool = True
+    ) -> None:
+        names = [str(n) for n in seqnames]
+        self.seqnames: Tuple[str, ...] = tuple(names)
+        self.has_header_contigs: bool = bool(has_header_contigs and len(names) > 0)
+        self.exact: FrozenSet[str] = frozenset(names)
+        self.by_stripped: Dict[str, str] = {}
+        self.by_stripped_lower: Dict[str, str] = {}
+        for name in names:
+            st = strip_chr(name)
+            if st not in self.by_stripped:
+                self.by_stripped[st] = name
+            st_low = st.lower()
+            if st_low not in self.by_stripped_lower:
+                self.by_stripped_lower[st_low] = name
+
+    @classmethod
+    def from_vcf(cls, vcf: Any, path: Optional[str] = None) -> "ContigResolver":
+        seqnames = list(getattr(vcf, "seqnames", None) or [])
+        if not seqnames and path:
+            if os.path.exists(str(path) + ".tbi") or os.path.exists(str(path) + ".csi"):
+                try:
+                    with pysam.TabixFile(str(path)) as tbx:
+                        seqnames = list(tbx.contigs)
+                except Exception:
+                    seqnames = []
+        return cls(seqnames, has_header_contigs=bool(seqnames))
+
+    @classmethod
+    def from_alignment(cls, alignment_file: Any) -> "ContigResolver":
+        refs = list(getattr(alignment_file, "references", None) or [])
+        return cls(refs, has_header_contigs=bool(refs))
+
+    def resolve(self, chrom: str) -> Optional[str]:
+        q = str(chrom)
+        if not self.has_header_contigs:
+            return q
+        if q in self.exact:
+            return q
+        st = strip_chr(q)
+        if st in self.exact:
+            return st
+        if st in self.by_stripped:
+            return self.by_stripped[st]
+        st_low = st.lower()
+        if st_low in self.by_stripped_lower:
+            return self.by_stripped_lower[st_low]
+        return None
+
+    def format_tabix_region(
+        self, chrom: str, start_1based: int, end_1based: int
+    ) -> Optional[str]:
+        resolved = self.resolve(chrom)
+        if resolved is None:
+            return None
+        s, e = clamp_tabix_interval(start_1based, end_1based)
+        return f"{resolved}:{s}-{e}"
+
+
+def get_prefix(vcf: Any) -> str:
+    """Header-first chromosome prefix helper retained for backwards compatibility."""
+    seqnames = getattr(vcf, "seqnames", None) or []
+    if seqnames:
+        for name in seqnames:
+            if len(name) > 3 and name[:3].lower() == "chr":
+                return name[:3]
+        return ""
     for var in vcf:
-        if "chr" in var.CHROM.lower():
-            chrom_prefix = var.CHROM[:3]
-        return chrom_prefix
+        if len(var.CHROM) >= 3 and var.CHROM[:3].lower() == "chr":
+            return var.CHROM[:3]
+        return ""
     return ""
 
+
+class WorkerContext:
+    """Per-worker handle cache keyed strictly by the configured path string."""
+
+    def __init__(self) -> None:
+        self.owner_thread_id: int = threading.get_ident()
+        self._alignments: Dict[str, Tuple[Any, ContigResolver]] = {}
+        self._vcfs: Dict[str, Tuple[Any, Dict[str, int], ContigResolver]] = {}
+
+    def _check_thread(self) -> None:
+        if threading.get_ident() != self.owner_thread_id:
+            raise RuntimeError(
+                "WorkerContext handles must not be shared across threads"
+            )
+
+    def __getstate__(self) -> None:
+        raise TypeError("WorkerContext handles cannot be pickled")
+
+    def get_alignment_with_resolver(
+        self, bam_path: str, cram_ref: Optional[str] = None
+    ) -> Tuple[Any, ContigResolver]:
+        self._check_thread()
+        key = str(bam_path)
+        cached = self._alignments.get(key)
+        if cached is not None:
+            return cached
+        if key.endswith("cram"):
+            handle = pysam.AlignmentFile(key, "rc", reference_filename=cram_ref)
+        else:
+            handle = pysam.AlignmentFile(key, "rb")
+        resolver = ContigResolver.from_alignment(handle)
+        entry = (handle, resolver)
+        self._alignments[key] = entry
+        return entry
+
+    def get_alignment(
+        self, bam_path: str, cram_ref: Optional[str] = None
+    ) -> Any:
+        handle, _ = self.get_alignment_with_resolver(bam_path, cram_ref=cram_ref)
+        return handle
+
+    def get_vcf_with_meta(
+        self, vcf_path: str
+    ) -> Tuple[Any, Dict[str, int], ContigResolver]:
+        self._check_thread()
+        key = str(vcf_path)
+        cached = self._vcfs.get(key)
+        if cached is not None:
+            return cached
+        handle = cyvcf2.VCF(key)
+        samples = list(handle.samples)
+        sample_dict = {name: idx for idx, name in enumerate(samples)}
+        resolver = ContigResolver.from_vcf(handle, path=key)
+        entry = (handle, sample_dict, resolver)
+        self._vcfs[key] = entry
+        return entry
+
+    def get_vcf(self, vcf_path: str) -> Any:
+        handle, _, _ = self.get_vcf_with_meta(vcf_path)
+        return handle
+
+    @property
+    def cached_alignment_paths(self) -> Tuple[str, ...]:
+        return tuple(self._alignments.keys())
+
+    @property
+    def cached_vcf_paths(self) -> Tuple[str, ...]:
+        return tuple(self._vcfs.keys())
+
+    def close(self) -> None:
+        for handle, _ in self._alignments.values():
+            close_fn = getattr(handle, "close", None)
+            if callable(close_fn):
+                try:
+                    close_fn()
+                except Exception:
+                    pass
+        self._alignments.clear()
+        for handle, _, _ in self._vcfs.values():
+            close_fn = getattr(handle, "close", None)
+            if callable(close_fn):
+                try:
+                    close_fn()
+                except Exception:
+                    pass
+        self._vcfs.clear()
+
+    def __enter__(self) -> "WorkerContext":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.close()
+
+
+class ThreadLocalWorkerPool:
+    """Registry of thread-local WorkerContext instances with deterministic cleanup."""
+
+    def __init__(self) -> None:
+        self._local = threading.local()
+        self._lock = threading.Lock()
+        self._contexts: List[WorkerContext] = []
+
+    def get_context(self) -> WorkerContext:
+        ctx = getattr(self._local, "ctx", None)
+        if ctx is None:
+            ctx = WorkerContext()
+            self._local.ctx = ctx
+            with self._lock:
+                self._contexts.append(ctx)
+        return ctx
+
+    def close_all(self) -> None:
+        with self._lock:
+            contexts = list(self._contexts)
+            self._contexts.clear()
+        for ctx in contexts:
+            ctx.close()
+        if hasattr(self._local, "ctx"):
+            delattr(self._local, "ctx")
+
+    def __enter__(self) -> "ThreadLocalWorkerPool":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.close_all()
