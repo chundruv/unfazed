@@ -652,7 +652,7 @@ def test_s1_io_operation_limits_in_repo_snv_and_sv():
     assert snv_counts["alignment_file_opens"] == 1
     assert snv_counts["sites_vcf_opens"] <= 1
     assert snv_counts["insert_size_scans"] == 1
-    assert snv_counts["snv_calls"] == 65
+    assert snv_counts["snv_calls"] == 66
     assert snv_counts["per_snv_fetch_violations"] == []
     assert snv_counts["bam_mate_calls"] <= int(0.01 * legacy_snv_mate_calls)
 

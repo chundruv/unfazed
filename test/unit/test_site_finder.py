@@ -31,6 +31,7 @@ import unfazed.snv_phaser as u_snv
 import unfazed.sv_phaser as u_sv
 from unfazed.unfazed import parse_ped, read_vars_vcf, unfazed
 from unfazed.utils import (
+    DEFAULT_FIXES,
     ContigResolver,
     PhasingConfig,
     SkipRecorder,
@@ -131,6 +132,7 @@ def _assert_matches_legacy(got, legacy, label):
 
 
 def _new_find(dnms, ped, sites_path, search_dist, threads, whole_region, cfg, **kw):
+    kw.setdefault("config", cfg)
     return u_isf.find(
         copy.deepcopy(dnms), ped, sites_path, search_dist, threads, cfg.build, 1000, True,
         cfg.ab_homref, cfg.ab_homalt, cfg.ab_het, cfg.min_gt_qual, cfg.min_depth,
@@ -151,7 +153,8 @@ def test_unified_sweep_matches_v103_find_on_in_repo_snvs_and_svs(legacy_isf):
         for d in read_vars_vcf(str(REPO_ROOT / "test/data/trio_hets_svs_chr22.vcf.gz"))
         if d["kid"] == "NA12878"
     ]
-    cfg = PhasingConfig(sites=sites_path, search_dist=5000, build="37")
+    legacy_fixes = {k: False for k in DEFAULT_FIXES}
+    cfg = PhasingConfig(sites=sites_path, search_dist=5000, build="37", fixes=legacy_fixes)
     legacy_snv = _run_legacy_find(legacy_isf, snvs, ped, sites_path, 5000, False, cfg)
     legacy_sv_cnv = _run_legacy_find(legacy_isf, svs, ped, sites_path, 0, True, cfg)
     legacy_sv_rb = _run_legacy_find(legacy_isf, svs, ped, sites_path, 5000, False, cfg)
@@ -172,12 +175,14 @@ def test_unified_sweep_matches_v103_find_on_in_repo_snvs_and_svs(legacy_isf):
             sv_list, ped, sites_path, 0, threads, "37", 1, True,
             cfg.ab_homref, cfg.ab_homalt, cfg.ab_het, cfg.min_gt_qual, cfg.min_depth,
             whole_region=True,
+            config=PhasingConfig(sites=sites_path, search_dist=0, threads=threads, build="37", quiet=True, fixes=legacy_fixes),
         )
         _assert_matches_legacy(got_cnv, legacy_sv_cnv, f"sv cnv t{threads}")
         got_rb = u_isf.find(
             sv_list, ped, sites_path, 5000, threads, "37", 1, True,
             cfg.ab_homref, cfg.ab_homalt, cfg.ab_het, cfg.min_gt_qual, cfg.min_depth,
             whole_region=False,
+            config=PhasingConfig(sites=sites_path, search_dist=5000, threads=threads, build="37", quiet=True, fixes=legacy_fixes),
         )
         _assert_matches_legacy(got_rb, legacy_sv_rb, f"sv reads t{threads}")
 
@@ -256,7 +261,7 @@ def _write_parity_vcf(tmp_path):
 
 def test_sweep_matches_v103_on_multi_trio_sentinel_overlap_and_decomposed_fixture(legacy_isf, tmp_path):
     sites = _write_parity_vcf(tmp_path)
-    cfg = PhasingConfig(sites=sites, build="37")
+    cfg = PhasingConfig(sites=sites, build="37", fixes={k: False for k in DEFAULT_FIXES})
     legacy_rb = _run_legacy_find(legacy_isf, PARITY_DNMS, PARITY_PED, sites, 5000, False, cfg)
     legacy_cnv = _run_legacy_find(legacy_isf, PARITY_DNMS, PARITY_PED, sites, 0, True, cfg)
 
@@ -514,7 +519,13 @@ def test_lazy_gt_decoding_and_cyvcf2_sentinel_guards(tmp_path):
 
     ped = {"KID": {"kid": "KID", "dad": "DAD", "mom": "MOM", "sex": "2"}}
     dup_dnm = [{"chrom": "22", "start": 1000, "end": 2000, "kid": "KID", "vartype": "DUP"}]
-    cfg0 = PhasingConfig(sites=str(gz_v), min_depth=0, min_gt_qual=0, search_dist=0)
+    cfg0 = PhasingConfig(
+        sites=str(gz_v),
+        min_depth=0,
+        min_gt_qual=0,
+        search_dist=0,
+        fixes={k: False for k in DEFAULT_FIXES},
+    )
     res = u_isf.find(
         dup_dnm, ped, str(gz_v), 0, 1, "37", 1, True,
         cfg0.ab_homref, cfg0.ab_homalt, cfg0.ab_het, 0, 0,
@@ -806,7 +817,7 @@ def test_skip_summary_goes_only_to_stderr_unless_quiet(tmp_path):
     # BED stdout is 100% identical between default and --quiet; skip summary is ONLY on stderr when not --quiet
     assert proc_loud.stdout == proc_quiet.stdout
     assert "Skip summary" not in proc_loud.stdout
-    assert "Skip summary: no_informative_sites=1, no_overlapping_reads=1" in proc_loud.stderr
+    assert "Skip summary: no_informative_sites=1, no_usable_dnm_genotype=1" in proc_loud.stderr
     assert "Skip summary" not in proc_quiet.stderr
 
 

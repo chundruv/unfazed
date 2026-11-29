@@ -49,7 +49,7 @@ def test_phasing_config_frozen_switches_and_cli_parsing():
     assert isinstance(cfg.heuristics, FrozenSwitchMap)
     assert dict(cfg.fixes) == DEFAULT_FIXES
     assert dict(cfg.heuristics) == DEFAULT_HEURISTICS
-    assert all(v is False for v in cfg.fixes.values())
+    assert all(v is True for v in cfg.fixes.values())
     assert all(v is False for v in cfg.heuristics.values())
 
     with pytest.raises(FrozenInstanceError):
@@ -78,18 +78,18 @@ def test_phasing_config_frozen_switches_and_cli_parsing():
         ped="trio.ped",
         bam_pairs=[("KID1", "kid1.bam")],
         ab_het="0.25:0.75",
-        fixes={"fix-par": True},
+        fixes={"fix-par": False},
         heuristics={"cigar-qc": True},
     )
-    assert cfg2.fix_enabled("fix-par") is True
-    assert cfg2.fix_enabled("fix-refalt") is False
+    assert cfg2.fix_enabled("fix-par") is False
+    assert cfg2.fix_enabled("fix-refalt") is True
     assert cfg2.heuristic_enabled("cigar-qc") is True
     assert cfg2.heuristic_enabled("indel-cigar") is False
     assert cfg2.ab_het == (0.25, 0.75)
     assert cfg2.bam_pairs == (("KID1", "kid1.bam"),)
     assert hash(cfg2) == hash(pickle.loads(pickle.dumps(cfg2)))
     assert pickle.loads(pickle.dumps(cfg2)) == cfg2
-    assert cfg2.to_dict()["fixes"]["fix-par"] is True
+    assert cfg2.to_dict()["fixes"]["fix-par"] is False
 
     # Parse from CLI argparse Namespace
     parser = setup_args()
@@ -811,7 +811,7 @@ def test_chr_prefix_mismatch_legacy_window_and_invalid_contig(tmp_path):
             20,
             100,
             5,
-            config=PhasingConfig(no_extended=True),
+            config=PhasingConfig(no_extended=True, fixes={"fix-io-gt": False}),
         )
         # Mismatched 'chr22' with fix-io-gt=True -> [pos-1, pos+1) == (999, 1001)
         u_rc.collect_reads_snv(
