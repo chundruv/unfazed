@@ -3,8 +3,10 @@ from concurrent.futures import ThreadPoolExecutor
 import contextlib
 from dataclasses import dataclass, field
 import os
+import sys
 import threading
 from typing import Any, Dict, FrozenSet, Iterable, Iterator, List, Optional, Tuple
+import warnings
 
 import cyvcf2
 import pysam
@@ -429,6 +431,70 @@ def get_prefix(vcf: Any) -> str:
     return ""
 
 
+def format_variant_key(denovo: Mapping[str, Any]) -> str:
+    """Format a canonical human- and machine-readable DNM variant identifier."""
+    chrom = str(denovo.get("chrom", "?"))
+    start = denovo.get("start", "?")
+    end = denovo.get("end", "?")
+    kid = str(denovo.get("kid", "?"))
+    vartype = str(denovo.get("vartype", "?"))
+    return f"{chrom}_{start}_{end}_{kid}_{vartype} ({chrom}:{start}-{end})"
+
+
+class VariantProcessingError(RuntimeError):
+    """Raised when an unexpected exception occurs while processing a DNM variant."""
+
+    def __init__(
+        self, variant_key: str, cause: BaseException, stage: str = ""
+    ) -> None:
+        self.variant_key = str(variant_key)
+        self.cause = cause
+        self.stage = str(stage)
+        stage_part = f" during {self.stage}" if self.stage else ""
+        super().__init__(
+            f"Failed{stage_part} on variant {self.variant_key}: "
+            f"{type(cause).__name__}: {cause}"
+        )
+
+
+class SkipRecorder:
+    """Thread-safe structured counter for expected per-variant skip reasons."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._counts: Dict[str, int] = {}
+
+    def record(self, reason: str, count: int = 1) -> None:
+        if count <= 0:
+            return
+        key = str(reason)
+        with self._lock:
+            self._counts[key] = self._counts.get(key, 0) + int(count)
+
+    @property
+    def total(self) -> int:
+        with self._lock:
+            return sum(self._counts.values())
+
+    def to_dict(self) -> Dict[str, int]:
+        with self._lock:
+            return {k: self._counts[k] for k in sorted(self._counts)}
+
+    def format_summary(self) -> str:
+        items = self.to_dict()
+        if not items:
+            return ""
+        parts = ", ".join(f"{k}={v}" for k, v in items.items())
+        return f"Skip summary: {parts}"
+
+    def emit_stderr(self, quiet: bool = False) -> None:
+        if quiet:
+            return
+        msg = self.format_summary()
+        if msg:
+            print(msg, file=sys.stderr)
+
+
 class WorkerContext:
     """Per-worker handle cache keyed strictly by the configured path string."""
 
@@ -436,7 +502,10 @@ class WorkerContext:
         self.owner_thread_id: int = threading.get_ident()
         self._closed: bool = False
         self._alignments: Dict[str, Tuple[Any, ContigResolver]] = {}
-        self._vcfs: Dict[str, Tuple[Any, Dict[str, int], ContigResolver]] = {}
+        self._vcfs: Dict[
+            Tuple[str, Optional[FrozenSet[str]]],
+            Tuple[Any, Dict[str, int], ContigResolver],
+        ] = {}
 
     def _check_thread(self) -> None:
         if threading.get_ident() != self.owner_thread_id:
@@ -471,23 +540,55 @@ class WorkerContext:
         return handle
 
     def get_vcf_with_meta(
-        self, vcf_path: str
+        self,
+        vcf_path: str,
+        samples: Optional[Iterable[str]] = None,
     ) -> Tuple[Any, Dict[str, int], ContigResolver]:
         self._check_thread()
-        key = str(vcf_path)
-        cached = self._vcfs.get(key)
-        if cached is not None:
-            return cached
-        handle = cyvcf2.VCF(key)
-        samples = list(handle.samples)
-        sample_dict = {name: idx for idx, name in enumerate(samples)}
-        resolver = ContigResolver.from_vcf(handle, path=key)
+        path_key = str(vcf_path)
+        full_cached = self._vcfs.get((path_key, None))
+        if full_cached is not None:
+            return full_cached
+
+        if samples is None:
+            handle = cyvcf2.VCF(path_key)
+            hdr_samples = list(handle.samples)
+            sample_dict = {name: idx for idx, name in enumerate(hdr_samples)}
+            resolver = ContigResolver.from_vcf(handle, path=path_key)
+            entry = (handle, sample_dict, resolver)
+            self._vcfs[(path_key, None)] = entry
+            return entry
+
+        req_set = frozenset(str(s) for s in samples)
+        for (cached_path, attempted_set), entry in self._vcfs.items():
+            if (
+                cached_path == path_key
+                and attempted_set is not None
+                and req_set.issubset(attempted_set)
+            ):
+                return entry
+
+        if req_set:
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore",
+                    message="not all requested samples found in VCF",
+                    category=UserWarning,
+                )
+                handle = cyvcf2.VCF(path_key, samples=sorted(req_set))
+        else:
+            handle = cyvcf2.VCF(path_key)
+        hdr_samples = list(handle.samples)
+        sample_dict = {name: idx for idx, name in enumerate(hdr_samples)}
+        resolver = ContigResolver.from_vcf(handle, path=path_key)
         entry = (handle, sample_dict, resolver)
-        self._vcfs[key] = entry
+        self._vcfs[(path_key, req_set)] = entry
         return entry
 
-    def get_vcf(self, vcf_path: str) -> Any:
-        handle, _, _ = self.get_vcf_with_meta(vcf_path)
+    def get_vcf(
+        self, vcf_path: str, samples: Optional[Iterable[str]] = None
+    ) -> Any:
+        handle, _, _ = self.get_vcf_with_meta(vcf_path, samples=samples)
         return handle
 
     @property
@@ -496,7 +597,7 @@ class WorkerContext:
 
     @property
     def cached_vcf_paths(self) -> Tuple[str, ...]:
-        return tuple(self._vcfs.keys())
+        return tuple(dict.fromkeys(k[0] for k in self._vcfs.keys()))
 
     def close(self) -> None:
         self._closed = True

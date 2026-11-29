@@ -1,9 +1,10 @@
 #! /usr/bin/env python
 from __future__ import print_function
 
+import bisect
+from dataclasses import dataclass
 import sys
-from concurrent.futures import wait
-from typing import Optional
+from typing import Any, Dict, FrozenSet, List, Optional, Tuple
 
 from .utils import (
     HET,
@@ -12,7 +13,11 @@ from .utils import (
     SEX_KEY,
     ContigResolver,
     PhasingConfig,
+    SkipRecorder,
     ThreadLocalWorkerPool,
+    VariantProcessingError,
+    clamp_tabix_interval,
+    format_variant_key,
     grch37_par1,
     grch37_par2,
     grch38_par1,
@@ -20,38 +25,32 @@ from .utils import (
     strip_chr,
 )
 
+_VALID_GTS = (HOM_REF, HET, HOM_ALT)
+
+
+def compute_dnm_tabix_windows(
+    denovo: Dict[str, Any], extra: int, whole_region: bool
+) -> List[Tuple[int, int]]:
+    """Compute 1-based closed tabix windows matching legacy get_position (including :32 quirk)."""
+    start = int(denovo["start"])
+    end = int(denovo["end"])
+    if whole_region:
+        return [clamp_tabix_interval(start - extra, end + extra)]
+    windows = [clamp_tabix_interval(start - extra, start + extra)]
+    if (end - start) > extra:
+        windows.append(clamp_tabix_interval(end - extra, end + extra))
+    return windows
+
 
 def get_position(
     vcf, denovo, extra, whole_region, resolver: Optional[ContigResolver] = None
 ):
     res = resolver or ContigResolver.from_vcf(vcf)
-    regions = []
-    if whole_region:
-        loc = res.format_tabix_region(
-            denovo["chrom"],
-            int(denovo["start"]) - extra,
-            int(denovo["end"]) + extra,
-        )
-        if loc is not None:
-            regions.append(loc)
-    else:
-        loc_start = res.format_tabix_region(
-            denovo["chrom"],
-            int(denovo["start"]) - extra,
-            int(denovo["start"]) + extra,
-        )
-        if loc_start is not None:
-            regions.append(loc_start)
-        if (int(denovo["end"]) - int(denovo["start"])) > extra:
-            loc_end = res.format_tabix_region(
-                denovo["chrom"],
-                int(denovo["end"]) - extra,
-                int(denovo["end"]) + extra,
-            )
-            if loc_end is not None:
-                regions.append(loc_end)
-
-    for loc in regions:
+    resolved = res.resolve(denovo["chrom"])
+    if resolved is None:
+        return
+    for w_start, w_end in compute_dnm_tabix_windows(denovo, extra, whole_region):
+        loc = f"{resolved}:{w_start}-{w_end}"
         for variant in vcf(loc):
             yield variant
 
@@ -59,24 +58,30 @@ def get_position(
 def is_high_quality_site(
     i, ref_depths, alt_depths, genotypes, gt_quals, config: PhasingConfig
 ):
-    """
-    check if the potential informative site is high quality.
-    """
-    if genotypes[i] == HOM_REF:
+    """Check if the potential informative site is high quality, guarding cyvcf2 sentinels."""
+    gt = genotypes[i]
+    if gt == HOM_REF:
         min_ab, max_ab = config.ab_homref
-    elif genotypes[i] == HOM_ALT:
+    elif gt == HOM_ALT:
         min_ab, max_ab = config.ab_homalt
-    elif genotypes[i] == HET:
+    elif gt == HET:
         min_ab, max_ab = config.ab_het
     else:
         return False
-    if gt_quals[i] < config.min_gt_qual:
-        return False
-    if (ref_depths[i] + alt_depths[i]) < config.min_depth:
+
+    gq = gt_quals[i]
+    if gq is None or gq < 0 or gq < config.min_gt_qual:
         return False
 
-    allele_bal = float(alt_depths[i] / float(ref_depths[i] + alt_depths[i]))
+    rd = int(ref_depths[i])
+    ad = int(alt_depths[i])
+    if rd < 0 or ad < 0:
+        return False
+    tot = rd + ad
+    if tot <= 0 or tot < config.min_depth:
+        return False
 
+    allele_bal = float(ad / float(tot))
     if min_ab <= allele_bal <= max_ab:
         return True
     return False
@@ -92,49 +97,59 @@ def get_kid_allele(
     mom_idx,
     config: PhasingConfig,
 ):
-    kid_allele = None
-    if (denovo["vartype"] == "DEL") and (ref_depths[kid_idx] + alt_depths[kid_idx]) > 4:
+    kid_rd = int(ref_depths[kid_idx])
+    kid_ad = int(alt_depths[kid_idx])
+    if kid_rd < 0 or kid_ad < 0:
+        return None
+    kid_tot = kid_rd + kid_ad
+
+    if (denovo["vartype"] == "DEL") and kid_tot > 4:
         if genotypes[kid_idx] == HOM_ALT:
-            kid_allele = "ref_parent"
+            return "ref_parent"
         elif genotypes[kid_idx] == HOM_REF:
-            kid_allele = "alt_parent"
-        else:
-            return
+            return "alt_parent"
+        return None
     elif (
         (denovo["vartype"] == "DUP")
-        and (ref_depths[kid_idx] > 2)
-        and (alt_depths[kid_idx] > 2)
-        and (ref_depths[kid_idx] + alt_depths[kid_idx]) > config.min_depth
+        and (kid_rd > 2)
+        and (kid_ad > 2)
+        and kid_tot > config.min_depth
     ):
         if genotypes[kid_idx] == HET:
-            kid_alt_allele_bal = alt_depths[kid_idx] / float(
-                ref_depths[kid_idx] + alt_depths[kid_idx]
-            )
-            dad_alt_allele_bal = alt_depths[dad_idx] / float(
-                ref_depths[dad_idx] + alt_depths[dad_idx]
-            )
-            mom_alt_allele_bal = alt_depths[mom_idx] / float(
-                ref_depths[mom_idx] + alt_depths[mom_idx]
-            )
+            dad_rd = int(ref_depths[dad_idx])
+            dad_ad = int(alt_depths[dad_idx])
+            mom_rd = int(ref_depths[mom_idx])
+            mom_ad = int(alt_depths[mom_idx])
+            dad_tot = dad_rd + dad_ad
+            mom_tot = mom_rd + mom_ad
+            if (
+                dad_rd < 0
+                or dad_ad < 0
+                or mom_rd < 0
+                or mom_ad < 0
+                or dad_tot <= 0
+                or mom_tot <= 0
+            ):
+                return None
+
+            kid_alt_allele_bal = kid_ad / float(kid_tot)
+            dad_alt_allele_bal = dad_ad / float(dad_tot)
+            mom_alt_allele_bal = mom_ad / float(mom_tot)
             if (
                 ((dad_alt_allele_bal + mom_alt_allele_bal) < 1)
                 and (kid_alt_allele_bal > 0.5)
                 or ((dad_alt_allele_bal + mom_alt_allele_bal) > 1)
                 and (kid_alt_allele_bal < 0.5)
             ):
-                return
+                return None
 
             if kid_alt_allele_bal >= 0.67:
-                kid_allele = "alt_parent"
+                return "alt_parent"
             elif kid_alt_allele_bal <= 0.33:
-                kid_allele = "ref_parent"
-            else:
-                return
-        else:
-            return
-    else:
-        return
-    return kid_allele
+                return "ref_parent"
+            return None
+        return None
+    return None
 
 
 def autophaseable(denovo, pedigrees, build):
@@ -195,6 +210,445 @@ def _build_site_config(
     )
 
 
+@dataclass(frozen=True)
+class _DnmTarget:
+    idx: int
+    denovo: Dict[str, Any]
+    variant_key: str
+    start: int
+    end: int
+    span_lt_20: bool
+    has_vartype: bool
+    vartype: str
+    dad_id: str
+    mom_id: str
+    kid_idx: int
+    dad_idx: int
+    mom_idx: int
+    legacy_male_x_skip: bool
+
+
+@dataclass(frozen=True)
+class _MergedCluster:
+    region_str: str
+    starts: Tuple[int, ...]
+    ends: Tuple[int, ...]
+    prefix_max_end: Tuple[int, ...]
+    targets: Tuple[_DnmTarget, ...]
+
+
+def _assign_mendelian_parents(
+    dad_gt: int, mom_gt: int, dad_id: str, mom_id: str
+) -> Optional[Tuple[str, str]]:
+    if dad_gt in (HET, HOM_ALT) and mom_gt == HOM_REF:
+        return (dad_id, mom_id)
+    if mom_gt in (HET, HOM_ALT) and dad_gt == HOM_REF:
+        return (mom_id, dad_id)
+    if mom_gt == HET and dad_gt == HOM_ALT:
+        return (dad_id, mom_id)
+    if dad_gt == HET and mom_gt == HOM_ALT:
+        return (mom_id, dad_id)
+    return None
+
+
+def _sweep_cluster_batch(
+    sites_path: str,
+    samples_arg: Optional[FrozenSet[str]],
+    clusters: List[_MergedCluster],
+    whole_region: bool,
+    cfg: PhasingConfig,
+    pool: ThreadLocalWorkerPool,
+) -> Tuple[Dict[int, List[Dict[str, Any]]], Dict[int, List[Dict[str, Any]]]]:
+    vcf_handle, _, _ = pool.get_context().get_vcf_with_meta(
+        sites_path, samples=samples_arg
+    )
+    batch_cands: Dict[int, List[Dict[str, Any]]] = {}
+    batch_hets: Dict[int, List[Dict[str, Any]]] = {}
+
+    for cluster in clusters:
+        active_key = cluster.targets[0].variant_key
+        try:
+            starts = cluster.starts
+            ends = cluster.ends
+            prefix_max_end = cluster.prefix_max_end
+            targets = cluster.targets
+
+            for variant in vcf_handle(cluster.region_str):
+                active_key = targets[0].variant_key
+                alts = variant.ALT
+                if (
+                    len(alts) != 1
+                    or len(variant.REF) > 1
+                    or ("*" in alts or len(alts[0]) > 1)
+                ):
+                    continue
+
+                pos1 = variant.POS
+                hi = bisect.bisect_right(starts, pos1)
+                if hi <= 0:
+                    continue
+
+                pos0 = variant.start
+                v_chrom = variant.CHROM
+                matched_targets: List[_DnmTarget] = []
+                for j in range(hi - 1, -1, -1):
+                    if prefix_max_end[j] < pos1:
+                        break
+                    if ends[j] >= pos1:
+                        tgt = targets[j]
+                        if v_chrom == "X" and tgt.legacy_male_x_skip:
+                            continue
+                        if tgt.span_lt_20 and (tgt.start <= pos0 < tgt.end):
+                            continue
+                        matched_targets.append(tgt)
+
+                if not matched_targets:
+                    continue
+
+                # Decode GT first; decode AD and GQ only if at least one DNM is GT-eligible.
+                genotypes = variant.gt_types
+                eligible: List[Tuple[_DnmTarget, int, int, int, bool, bool]] = []
+                for tgt in matched_targets:
+                    active_key = tgt.variant_key
+                    kid_gt = genotypes[tgt.kid_idx]
+                    dad_gt = genotypes[tgt.dad_idx]
+                    mom_gt = genotypes[tgt.mom_idx]
+                    if dad_gt not in _VALID_GTS or mom_gt not in _VALID_GTS:
+                        continue
+
+                    want_het = kid_gt == HET
+                    if dad_gt != mom_gt:
+                        if whole_region and tgt.has_vartype:
+                            want_cand = (
+                                tgt.vartype == "DEL" and kid_gt in (HOM_ALT, HOM_REF)
+                            ) or (tgt.vartype == "DUP" and kid_gt == HET)
+                        else:
+                            want_cand = kid_gt == HET
+                    else:
+                        want_cand = False
+
+                    if want_cand and kid_gt in (HOM_ALT, HOM_REF):
+                        if (dad_gt == HET or mom_gt == HET) and (
+                            dad_gt == kid_gt or mom_gt == kid_gt
+                        ):
+                            want_cand = False
+
+                    if want_het or want_cand:
+                        eligible.append(
+                            (tgt, kid_gt, dad_gt, mom_gt, want_het, want_cand)
+                        )
+
+                if not eligible:
+                    continue
+
+                ref_depths = variant.gt_ref_depths
+                alt_depths = variant.gt_alt_depths
+                gt_quals = variant.gt_quals
+                ref_allele = variant.REF
+                alt_allele = alts[0]
+
+                for tgt, kid_gt, dad_gt, mom_gt, want_het, want_cand in eligible:
+                    active_key = tgt.variant_key
+                    if not (
+                        is_high_quality_site(
+                            tgt.dad_idx, ref_depths, alt_depths, genotypes, gt_quals, cfg
+                        )
+                        and is_high_quality_site(
+                            tgt.mom_idx, ref_depths, alt_depths, genotypes, gt_quals, cfg
+                        )
+                    ):
+                        continue
+
+                    if want_het:
+                        batch_hets.setdefault(tgt.idx, []).append(
+                            {
+                                "pos": pos0,
+                                "ref_allele": ref_allele,
+                                "alt_allele": alt_allele,
+                            }
+                        )
+
+                    if want_cand:
+                        if whole_region and tgt.has_vartype:
+                            kid_allele = get_kid_allele(
+                                tgt.denovo,
+                                genotypes,
+                                ref_depths,
+                                alt_depths,
+                                tgt.kid_idx,
+                                tgt.dad_idx,
+                                tgt.mom_idx,
+                                cfg,
+                            )
+                            if not kid_allele:
+                                continue
+                        else:
+                            if not is_high_quality_site(
+                                tgt.kid_idx,
+                                ref_depths,
+                                alt_depths,
+                                genotypes,
+                                gt_quals,
+                                cfg,
+                            ):
+                                continue
+                            kid_allele = None
+
+                        parents = _assign_mendelian_parents(
+                            dad_gt, mom_gt, tgt.dad_id, tgt.mom_id
+                        )
+                        if parents is None:
+                            continue
+                        alt_parent, ref_parent = parents
+                        cand: Dict[str, Any] = {
+                            "pos": pos0,
+                            "ref_allele": ref_allele,
+                            "alt_allele": alt_allele,
+                        }
+                        if whole_region and tgt.has_vartype:
+                            cand["kid_allele"] = kid_allele
+                        cand["alt_parent"] = alt_parent
+                        cand["ref_parent"] = ref_parent
+                        batch_cands.setdefault(tgt.idx, []).append(cand)
+        except VariantProcessingError:
+            raise
+        except Exception as exc:
+            raise VariantProcessingError(
+                active_key, exc, stage="site_finding"
+            ) from exc
+
+    return batch_cands, batch_hets
+
+
+def _dedup_and_sort_sites(sites: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    seen_pos = set()
+    unique: List[Dict[str, Any]] = []
+    for site in sites:
+        p = site["pos"]
+        if p not in seen_pos:
+            seen_pos.add(p)
+            unique.append(site)
+    unique.sort(key=lambda x: x["pos"])
+    return unique
+
+
+def _sweep_informative_sites(
+    dnms,
+    pedigrees,
+    sites_path: str,
+    eff_search_dist: int,
+    whole_region: bool,
+    cfg: PhasingConfig,
+    pool: ThreadLocalWorkerPool,
+    skip_recorder: Optional[SkipRecorder] = None,
+    use_sample_subset: bool = True,
+):
+    if not dnms:
+        return []
+
+    out_dnms: List[Dict[str, Any]] = []
+    non_auto_indices: List[int] = []
+    needed_samples = set()
+
+    for idx, orig_dnm in enumerate(dnms):
+        denovo = dict(orig_dnm)
+        # Always allocate fresh per-pass site lists instead of mutating prior passes.
+        denovo.pop("candidate_sites", None)
+        denovo.pop("het_sites", None)
+        out_dnms.append(denovo)
+
+        vkey = format_variant_key(denovo)
+        try:
+            if autophaseable(denovo, pedigrees, cfg.build):
+                continue
+            kid_id = denovo["kid"]
+            dad_id = pedigrees[kid_id]["dad"]
+            mom_id = pedigrees[kid_id]["mom"]
+        except Exception as exc:
+            raise VariantProcessingError(vkey, exc, stage="site_finding") from exc
+
+        needed_samples.update((kid_id, dad_id, mom_id))
+        non_auto_indices.append(idx)
+
+    if not non_auto_indices:
+        if isinstance(dnms, list):
+            dnms[:] = out_dnms
+        return out_dnms
+
+    samples_arg: Optional[FrozenSet[str]] = (
+        frozenset(needed_samples) if use_sample_subset else None
+    )
+    _, sample_dict, resolver = pool.get_context().get_vcf_with_meta(
+        sites_path, samples=samples_arg
+    )
+
+    intervals_by_chrom: Dict[str, List[Tuple[int, int, _DnmTarget]]] = {}
+    initialized_indices: List[int] = []
+
+    for idx in non_auto_indices:
+        denovo = out_dnms[idx]
+        vkey = format_variant_key(denovo)
+        try:
+            kid_id = denovo["kid"]
+            dad_id = pedigrees[kid_id]["dad"]
+            mom_id = pedigrees[kid_id]["mom"]
+            if (
+                kid_id not in sample_dict
+                or dad_id not in sample_dict
+                or mom_id not in sample_dict
+            ):
+                if skip_recorder is not None:
+                    skip_recorder.record("missing_sample_in_sites")
+                continue
+
+            denovo["candidate_sites"] = []
+            denovo["het_sites"] = []
+            initialized_indices.append(idx)
+
+            resolved_chrom = resolver.resolve(denovo["chrom"])
+            if resolved_chrom is None:
+                if skip_recorder is not None:
+                    skip_recorder.record("unresolvable_sites_contig")
+                continue
+
+            raw_ivs = compute_dnm_tabix_windows(denovo, eff_search_dist, whole_region)
+            if len(raw_ivs) == 2 and raw_ivs[1][0] <= raw_ivs[0][1]:
+                dnm_ivs = [(raw_ivs[0][0], max(raw_ivs[0][1], raw_ivs[1][1]))]
+            else:
+                dnm_ivs = raw_ivs
+
+            start0 = int(denovo["start"])
+            end0 = int(denovo["end"])
+            tgt = _DnmTarget(
+                idx=idx,
+                denovo=denovo,
+                variant_key=vkey,
+                start=start0,
+                end=end0,
+                span_lt_20=(end0 - start0) < 20,
+                has_vartype="vartype" in denovo,
+                vartype=str(denovo.get("vartype", "")),
+                dad_id=dad_id,
+                mom_id=mom_id,
+                kid_idx=sample_dict[kid_id],
+                dad_idx=sample_dict[dad_id],
+                mom_idx=sample_dict[mom_id],
+                legacy_male_x_skip=(pedigrees[kid_id]["sex"] == SEX_KEY["male"]),
+            )
+            chrom_list = intervals_by_chrom.setdefault(resolved_chrom, [])
+            for w_start, w_end in dnm_ivs:
+                chrom_list.append((w_start, w_end, tgt))
+        except VariantProcessingError:
+            raise
+        except Exception as exc:
+            raise VariantProcessingError(vkey, exc, stage="site_finding") from exc
+
+    clusters: List[_MergedCluster] = []
+    for resolved_chrom in sorted(intervals_by_chrom):
+        ivs = sorted(
+            intervals_by_chrom[resolved_chrom],
+            key=lambda item: (item[0], item[1], item[2].idx),
+        )
+        cur_group = [ivs[0]]
+        cur_start, cur_end = ivs[0][0], ivs[0][1]
+        for iv in ivs[1:]:
+            if iv[0] <= cur_end + 1:
+                if iv[1] > cur_end:
+                    cur_end = iv[1]
+                cur_group.append(iv)
+            else:
+                starts = tuple(x[0] for x in cur_group)
+                ends = tuple(x[1] for x in cur_group)
+                pref: List[int] = []
+                run_max = -1
+                for e in ends:
+                    if e > run_max:
+                        run_max = e
+                    pref.append(run_max)
+                clusters.append(
+                    _MergedCluster(
+                        region_str=f"{resolved_chrom}:{cur_start}-{cur_end}",
+                        starts=starts,
+                        ends=ends,
+                        prefix_max_end=tuple(pref),
+                        targets=tuple(x[2] for x in cur_group),
+                    )
+                )
+                cur_group = [iv]
+                cur_start, cur_end = iv[0], iv[1]
+
+        starts = tuple(x[0] for x in cur_group)
+        ends = tuple(x[1] for x in cur_group)
+        pref = []
+        run_max = -1
+        for e in ends:
+            if e > run_max:
+                run_max = e
+            pref.append(run_max)
+        clusters.append(
+            _MergedCluster(
+                region_str=f"{resolved_chrom}:{cur_start}-{cur_end}",
+                starts=starts,
+                ends=ends,
+                prefix_max_end=tuple(pref),
+                targets=tuple(x[2] for x in cur_group),
+            )
+        )
+
+    merged_cands: Dict[int, List[Dict[str, Any]]] = {}
+    merged_hets: Dict[int, List[Dict[str, Any]]] = {}
+
+    if clusters:
+        n_workers = min(max(1, int(cfg.threads)), len(clusters))
+        if n_workers > 1:
+            # Partition clusters deterministically into n_workers contiguous batches
+            batches: List[List[_MergedCluster]] = []
+            total = len(clusters)
+            for w in range(n_workers):
+                lo = (w * total) // n_workers
+                hi = ((w + 1) * total) // n_workers
+                if lo < hi:
+                    batches.append(clusters[lo:hi])
+            with pool.executor_scope(len(batches)) as executor:
+                futures = [
+                    executor.submit(
+                        _sweep_cluster_batch,
+                        sites_path,
+                        samples_arg,
+                        batch,
+                        whole_region,
+                        cfg,
+                        pool,
+                    )
+                    for batch in batches
+                ]
+                for fut in futures:
+                    b_cands, b_hets = fut.result()
+                    for d_idx, c_list in b_cands.items():
+                        merged_cands.setdefault(d_idx, []).extend(c_list)
+                    for d_idx, h_list in b_hets.items():
+                        merged_hets.setdefault(d_idx, []).extend(h_list)
+        else:
+            merged_cands, merged_hets = _sweep_cluster_batch(
+                sites_path,
+                samples_arg,
+                clusters,
+                whole_region,
+                cfg,
+                pool,
+            )
+
+    for idx in initialized_indices:
+        out_dnms[idx]["candidate_sites"] = _dedup_and_sort_sites(
+            merged_cands.get(idx, [])
+        )
+        out_dnms[idx]["het_sites"] = _dedup_and_sort_sites(merged_hets.get(idx, []))
+
+    if isinstance(dnms, list):
+        dnms[:] = out_dnms
+    return out_dnms
+
+
 def find(
     dnms,
     pedigrees,
@@ -212,10 +666,12 @@ def find(
     whole_region=True,
     config: Optional[PhasingConfig] = None,
     worker_pool: Optional[ThreadLocalWorkerPool] = None,
+    skip_recorder: Optional[SkipRecorder] = None,
+    use_sample_subset: bool = True,
 ):
     """
-    Given list of denovo variant positions, a vcf_name, and the distance
-    upstream or downstream to search, find informative sites.
+    Unified interval-merged site-finding sweep.
+    --multiread-proc-min is retained as a no-op for CLI/API compatibility (C1).
     """
     cfg = config or _build_site_config(
         vcf_name=vcf_name,
@@ -230,431 +686,33 @@ def find(
         min_gt_qual=min_gt_qual,
         min_depth=min_depth,
     )
-
     owns_pool = worker_pool is None
     pool = worker_pool if worker_pool is not None else ThreadLocalWorkerPool()
     sites_path = cfg.sites or str(vcf_name)
+    eff_search_dist = (
+        int(search_dist)
+        if config is None
+        else (
+            int(search_dist)
+            if whole_region and int(search_dist) == 0
+            else cfg.search_dist
+        )
+    )
     try:
-        if len(dnms) >= cfg.multiread_proc_min:
-            return find_many(
-                dnms,
-                pedigrees,
-                sites_path,
-                cfg.search_dist,
-                cfg.threads,
-                cfg.build,
-                whole_region=whole_region,
-                config=cfg,
-                worker_pool=pool,
-            )
-        elif len(dnms) <= 0:
-            return
-
-        vcf, sample_dict, resolver = pool.get_context().get_vcf_with_meta(sites_path)
-        for i, denovo in enumerate(dnms):
-            if autophaseable(denovo, pedigrees, cfg.build):
-                continue
-            kid_id = denovo["kid"]
-            dad_id = pedigrees[denovo["kid"]]["dad"]
-            mom_id = pedigrees[denovo["kid"]]["mom"]
-
-            missing = False
-            for sample_id in [kid_id, dad_id, mom_id]:
-                if sample_id not in sample_dict:
-                    if not cfg.quiet:
-                        print("{} missing from SNV vcf/bcf", file=sys.stderr)
-                    missing = True
-            if missing:
-                continue
-            kid_idx = sample_dict[kid_id]
-            dad_idx = sample_dict[dad_id]
-            mom_idx = sample_dict[mom_id]
-
-            candidate_sites = []
-            het_sites = []
-            for variant in get_position(
-                vcf, denovo, cfg.search_dist, whole_region, resolver=resolver
-            ):
-                if (
-                    len(variant.ALT) != 1
-                    or (len(variant.REF) > 1)
-                    or ("*" in variant.ALT or len(variant.ALT[0]) > 1)
-                ):
-                    continue
-
-                if variant.CHROM == "X" and (
-                    pedigrees[denovo["kid"]]["sex"] == SEX_KEY["male"]
-                ):
-                    continue
-
-                if ((denovo["end"] - denovo["start"]) < 20) and (
-                    variant.start in range(denovo["start"], denovo["end"])
-                ):
-                    continue
-                genotypes = variant.gt_types
-                ref_depths = variant.gt_ref_depths
-                alt_depths = variant.gt_alt_depths
-                gt_quals = variant.gt_quals
-
-                candidate = {
-                    "pos": variant.start,
-                    "ref_allele": variant.REF,
-                    "alt_allele": variant.ALT[0],
-                }
-
-                if (
-                    (genotypes[kid_idx] == HET)
-                    and is_high_quality_site(
-                        dad_idx, ref_depths, alt_depths, genotypes, gt_quals, cfg
-                    )
-                    and is_high_quality_site(
-                        mom_idx, ref_depths, alt_depths, genotypes, gt_quals, cfg
-                    )
-                ):
-                    het_sites.append(
-                        {
-                            "pos": variant.start,
-                            "ref_allele": variant.REF,
-                            "alt_allele": variant.ALT[0],
-                        }
-                    )
-
-                if whole_region and ("vartype" in denovo):
-                    candidate["kid_allele"] = get_kid_allele(
-                        denovo,
-                        genotypes,
-                        ref_depths,
-                        alt_depths,
-                        kid_idx,
-                        dad_idx,
-                        mom_idx,
-                        cfg,
-                    )
-                    if not candidate["kid_allele"]:
-                        continue
-                elif genotypes[kid_idx] != HET or not is_high_quality_site(
-                    kid_idx, ref_depths, alt_depths, genotypes, gt_quals, cfg
-                ):
-                    continue
-
-                if not (
-                    is_high_quality_site(
-                        dad_idx, ref_depths, alt_depths, genotypes, gt_quals, cfg
-                    )
-                    and is_high_quality_site(
-                        mom_idx, ref_depths, alt_depths, genotypes, gt_quals, cfg
-                    )
-                ):
-                    continue
-
-                if genotypes[dad_idx] in (HET, HOM_ALT) and genotypes[mom_idx] == HOM_REF:
-                    candidate["alt_parent"] = pedigrees[denovo["kid"]]["dad"]
-                    candidate["ref_parent"] = pedigrees[denovo["kid"]]["mom"]
-                elif (
-                    genotypes[mom_idx] in (HET, HOM_ALT) and genotypes[dad_idx] == HOM_REF
-                ):
-                    candidate["alt_parent"] = pedigrees[denovo["kid"]]["mom"]
-                    candidate["ref_parent"] = pedigrees[denovo["kid"]]["dad"]
-                elif genotypes[mom_idx] == HET and genotypes[dad_idx] == HOM_ALT:
-                    candidate["alt_parent"] = pedigrees[denovo["kid"]]["dad"]
-                    candidate["ref_parent"] = pedigrees[denovo["kid"]]["mom"]
-                elif genotypes[dad_idx] == HET and genotypes[mom_idx] == HOM_ALT:
-                    candidate["alt_parent"] = pedigrees[denovo["kid"]]["mom"]
-                    candidate["ref_parent"] = pedigrees[denovo["kid"]]["dad"]
-                else:
-                    continue
-
-                if genotypes[kid_idx] in [HOM_ALT, HOM_REF]:
-                    unique_allele = True
-                    parent_gts = [genotypes[dad_idx], genotypes[mom_idx]]
-                    if (HET in parent_gts) and (
-                        HOM_ALT in parent_gts or HOM_REF in parent_gts
-                    ):
-                        for parent_gt in parent_gts:
-                            kid_gt = genotypes[kid_idx]
-                            if (parent_gt in [HOM_ALT, HOM_REF]) and (
-                                kid_gt == parent_gt
-                            ):
-                                unique_allele = False
-                    if not unique_allele:
-                        continue
-
-                candidate_sites.append(candidate)
-
-            denovo["candidate_sites"] = sorted(candidate_sites, key=lambda x: x["pos"])
-            denovo["het_sites"] = sorted(het_sites, key=lambda x: x["pos"])
-            dnms[i] = denovo
-        return dnms
+        return _sweep_informative_sites(
+            dnms=dnms,
+            pedigrees=pedigrees,
+            sites_path=sites_path,
+            eff_search_dist=eff_search_dist,
+            whole_region=whole_region,
+            cfg=cfg,
+            pool=pool,
+            skip_recorder=skip_recorder,
+            use_sample_subset=use_sample_subset,
+        )
     finally:
         if owns_pool:
             pool.close_all()
-
-
-def create_lookups(dnms, pedigrees, build):
-    """
-    Lookup to find samples for a range where variants are informative for a given denovo
-    """
-    samples_by_location = {}
-    vars_by_sample = {}
-    chrom_ranges = {}
-    dnms_autophase = []
-    dnms_nonautophase = []
-    for denovo in dnms:
-        if autophaseable(denovo, pedigrees, build):
-            dnms_autophase.append(denovo)
-            continue
-        dnms_nonautophase.append(denovo)
-
-        chrom = denovo["chrom"]
-        start = int(denovo["start"])
-        end = int(denovo["end"])
-        sample = denovo["kid"]
-
-        if chrom not in chrom_ranges:
-            chrom_ranges[chrom] = [start, end]
-        if start < chrom_ranges[chrom][0]:
-            chrom_ranges[chrom][0] = start
-        if end > chrom_ranges[chrom][1]:
-            chrom_ranges[chrom][1] = end
-
-        if sample not in vars_by_sample:
-            vars_by_sample[sample] = {}
-        if chrom not in vars_by_sample[sample]:
-            vars_by_sample[sample][chrom] = {}
-        if start not in vars_by_sample[sample][chrom]:
-            vars_by_sample[sample][chrom][start] = []
-        vars_by_sample[sample][chrom][start].append(denovo)
-
-        if chrom not in samples_by_location:
-            samples_by_location[chrom] = {}
-
-        if start not in samples_by_location[chrom]:
-            samples_by_location[chrom][start] = []
-        samples_by_location[chrom][start].append(sample)
-
-        if (end - start) > 2:
-            if end not in samples_by_location[chrom] and ((end - start) > 2):
-                samples_by_location[chrom][end] = []
-            samples_by_location[chrom][end].append(sample)
-    return (
-        samples_by_location,
-        vars_by_sample,
-        chrom_ranges,
-        dnms_autophase,
-        dnms_nonautophase,
-    )
-
-
-def get_close_vars(
-    chrom, pos, samples_by_location, vars_by_sample, search_dist, whole_region
-):
-    close_var_keys = []
-    if chrom not in samples_by_location:
-        return close_var_keys
-    if not whole_region:
-        for dn_loc in samples_by_location[chrom]:
-            if (dn_loc - search_dist) <= pos <= (dn_loc + search_dist):
-                close_samples = samples_by_location[chrom][dn_loc]
-                for close_sample in close_samples:
-                    close_var_keys.append([close_sample, chrom, dn_loc])
-    else:
-        for dn_loc in samples_by_location[chrom]:
-            close_samples = samples_by_location[chrom][dn_loc]
-            for close_sample in close_samples:
-                for denovo in vars_by_sample[close_sample][chrom][dn_loc]:
-                    dn_start = int(denovo["start"])
-                    dn_end = int(denovo["end"])
-                    if (dn_start - search_dist) <= pos <= (dn_end + search_dist):
-                        close_var_keys.append([close_sample, chrom, dn_start])
-    return close_var_keys
-
-
-def get_family_indexes(kid, pedigrees, sample_dict, quiet=False):
-    dad_id = pedigrees[kid]["dad"]
-    mom_id = pedigrees[kid]["mom"]
-    missing = False
-    for sample_id in [kid, dad_id, mom_id]:
-        if sample_id not in sample_dict:
-            if not quiet:
-                print("{} missing from SNV bcf", file=sys.stderr)
-            missing = True
-    if missing:
-        return None, None, None
-
-    kid_idx = sample_dict[kid]
-    dad_idx = sample_dict[dad_id]
-    mom_idx = sample_dict[mom_id]
-
-    return kid_idx, dad_idx, mom_idx
-
-
-def add_good_candidate_variant(
-    variant,
-    vars_by_sample,
-    dn_key,
-    pedigrees,
-    whole_region,
-    sample_dict,
-    build,
-    config: PhasingConfig,
-):
-    kid, chrom, pos = dn_key
-    kid_idx, dad_idx, mom_idx = get_family_indexes(
-        kid, pedigrees, sample_dict, quiet=config.quiet
-    )
-    dad = pedigrees[kid]["dad"]
-    mom = pedigrees[kid]["mom"]
-    if None in [kid_idx, dad_idx, mom_idx]:
-        return False
-    if pos not in vars_by_sample[kid][chrom]:
-        return False
-
-    for i, denovo in enumerate(vars_by_sample[kid][chrom][pos]):
-        if autophaseable(denovo, pedigrees, build):
-            continue
-        if ((denovo["end"] - denovo["start"]) < 20) and (
-            variant.start in range(denovo["start"], denovo["end"])
-        ):
-            continue
-        genotypes = variant.gt_types
-        ref_depths = variant.gt_ref_depths
-        alt_depths = variant.gt_alt_depths
-        gt_quals = variant.gt_quals
-
-        candidate = {
-            "pos": variant.start,
-            "ref_allele": variant.REF,
-            "alt_allele": variant.ALT[0],
-        }
-        if (
-            (genotypes[kid_idx] == HET)
-            and is_high_quality_site(
-                dad_idx, ref_depths, alt_depths, genotypes, gt_quals, config
-            )
-            and is_high_quality_site(
-                mom_idx, ref_depths, alt_depths, genotypes, gt_quals, config
-            )
-        ):
-            if "het_sites" not in vars_by_sample[kid][chrom][pos][i]:
-                vars_by_sample[kid][chrom][pos][i]["het_sites"] = []
-            vars_by_sample[kid][chrom][pos][i]["het_sites"].append(
-                {
-                    "pos": variant.start,
-                    "ref_allele": variant.REF,
-                    "alt_allele": variant.ALT[0],
-                }
-            )
-
-        if whole_region and ("vartype" in denovo):
-            candidate["kid_allele"] = get_kid_allele(
-                denovo,
-                genotypes,
-                ref_depths,
-                alt_depths,
-                kid_idx,
-                dad_idx,
-                mom_idx,
-                config,
-            )
-            if not candidate["kid_allele"]:
-                continue
-        elif genotypes[kid_idx] != HET or not is_high_quality_site(
-            kid_idx, ref_depths, alt_depths, genotypes, gt_quals, config
-        ):
-            continue
-
-        if not (
-            is_high_quality_site(
-                dad_idx, ref_depths, alt_depths, genotypes, gt_quals, config
-            )
-            and is_high_quality_site(
-                mom_idx, ref_depths, alt_depths, genotypes, gt_quals, config
-            )
-        ):
-            continue
-
-        if genotypes[dad_idx] in (HET, HOM_ALT) and genotypes[mom_idx] == HOM_REF:
-            candidate["alt_parent"] = dad
-            candidate["ref_parent"] = mom
-        elif genotypes[mom_idx] in (HET, HOM_ALT) and genotypes[dad_idx] == HOM_REF:
-            candidate["alt_parent"] = mom
-            candidate["ref_parent"] = dad
-        elif genotypes[mom_idx] == HET and genotypes[dad_idx] == HOM_ALT:
-            candidate["alt_parent"] = dad
-            candidate["ref_parent"] = mom
-        elif genotypes[dad_idx] == HET and genotypes[mom_idx] == HOM_ALT:
-            candidate["alt_parent"] = mom
-            candidate["ref_parent"] = dad
-        else:
-            continue
-
-        if genotypes[kid_idx] in [HOM_ALT, HOM_REF]:
-            unique_allele = True
-            parent_gts = [genotypes[dad_idx], genotypes[mom_idx]]
-            if (HET in parent_gts) and (HOM_ALT in parent_gts or HOM_REF in parent_gts):
-                for parent_gt in parent_gts:
-                    kid_gt = genotypes[kid_idx]
-                    if (parent_gt in [HOM_ALT, HOM_REF]) and (kid_gt == parent_gt):
-                        unique_allele = False
-            if not unique_allele:
-                continue
-        if "candidate_sites" not in vars_by_sample[kid][chrom][pos][i]:
-            vars_by_sample[kid][chrom][pos][i]["candidate_sites"] = []
-        vars_by_sample[kid][chrom][pos][i]["candidate_sites"].append(candidate)
-    return True
-
-
-def multithread_find_many(
-    vcf_name,
-    chrom,
-    chrom_range,
-    samples_by_location,
-    vars_by_sample,
-    search_dist,
-    pedigrees,
-    whole_region,
-    build,
-    config: PhasingConfig,
-    worker_pool: ThreadLocalWorkerPool,
-):
-    vcf, sample_dict, resolver = worker_pool.get_context().get_vcf_with_meta(vcf_name)
-    search_string = resolver.format_tabix_region(
-        chrom, chrom_range[0] - search_dist, chrom_range[1] + search_dist
-    )
-    if search_string is None:
-        return
-
-    vcf_iter = vcf(search_string)
-    for variant in vcf_iter:
-        if (
-            len(variant.ALT) != 1
-            or (len(variant.REF) > 1)
-            or ("*" in variant.ALT or len(variant.ALT[0]) > 1)
-        ):
-            continue
-
-        close_var_keys = get_close_vars(
-            variant.CHROM,
-            variant.POS,
-            samples_by_location,
-            vars_by_sample,
-            search_dist,
-            whole_region,
-        )
-
-        if len(close_var_keys) == 0:
-            continue
-        for close_var_key in close_var_keys:
-            add_good_candidate_variant(
-                variant,
-                vars_by_sample,
-                close_var_key,
-                pedigrees,
-                whole_region,
-                sample_dict,
-                build,
-                config,
-            )
 
 
 def find_many(
@@ -667,7 +725,10 @@ def find_many(
     whole_region=True,
     config: Optional[PhasingConfig] = None,
     worker_pool: Optional[ThreadLocalWorkerPool] = None,
+    skip_recorder: Optional[SkipRecorder] = None,
+    use_sample_subset: bool = True,
 ):
+    """Unified site-finding entry point retained for API compatibility with find()."""
     cfg = config or PhasingConfig(
         sites=str(vcf_name),
         search_dist=int(search_dist),
@@ -677,71 +738,27 @@ def find_many(
     owns_pool = worker_pool is None
     pool = worker_pool if worker_pool is not None else ThreadLocalWorkerPool()
     sites_path = cfg.sites or str(vcf_name)
-    eff_search_dist = int(search_dist) if config is None else (
-        int(search_dist) if whole_region and int(search_dist) == 0 else cfg.search_dist
+    eff_search_dist = (
+        int(search_dist)
+        if config is None
+        else (
+            int(search_dist)
+            if whole_region and int(search_dist) == 0
+            else cfg.search_dist
+        )
     )
-
     try:
-        (
-            samples_by_location,
-            vars_by_sample,
-            chrom_ranges,
-            dnms_autophase,
-            dnms,
-        ) = create_lookups(dnms, pedigrees, cfg.build)
-        chroms = sorted({dnm["chrom"] for dnm in dnms})
-
-        if cfg.threads != 1 and chroms:
-            with pool.executor_scope(cfg.threads) as executor:
-                futures = [
-                    executor.submit(
-                        multithread_find_many,
-                        sites_path,
-                        chrom,
-                        chrom_ranges[chrom],
-                        samples_by_location,
-                        vars_by_sample,
-                        eff_search_dist,
-                        pedigrees,
-                        whole_region,
-                        cfg.build,
-                        cfg,
-                        pool,
-                    )
-                    for chrom in chroms
-                ]
-                wait(futures)
-        else:
-            for chrom in chroms:
-                multithread_find_many(
-                    sites_path,
-                    chrom,
-                    chrom_ranges[chrom],
-                    samples_by_location,
-                    vars_by_sample,
-                    eff_search_dist,
-                    pedigrees,
-                    whole_region,
-                    cfg.build,
-                    cfg,
-                    pool,
-                )
-
-        dnms_annotated = []
-        for sample in vars_by_sample:
-            for chrom in vars_by_sample[sample]:
-                for pos in vars_by_sample[sample][chrom]:
-                    for denovo in vars_by_sample[sample][chrom][pos]:
-                        if "candidate_sites" in denovo:
-                            denovo["candidate_sites"] = sorted(
-                                denovo["candidate_sites"], key=lambda x: x["pos"]
-                            )
-                        if "het_sites" in denovo:
-                            denovo["het_sites"] = sorted(
-                                denovo["het_sites"], key=lambda x: x["pos"]
-                            )
-                        dnms_annotated.append(denovo)
-        return dnms_annotated + dnms_autophase
+        return _sweep_informative_sites(
+            dnms=dnms,
+            pedigrees=pedigrees,
+            sites_path=sites_path,
+            eff_search_dist=eff_search_dist,
+            whole_region=whole_region,
+            cfg=cfg,
+            pool=pool,
+            skip_recorder=skip_recorder,
+            use_sample_subset=use_sample_subset,
+        )
     finally:
         if owns_pool:
             pool.close_all()

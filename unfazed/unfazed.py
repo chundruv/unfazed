@@ -22,7 +22,9 @@ from .utils import (
     SV_TYPES,
     VCF_TYPES,
     PhasingConfig,
+    SkipRecorder,
     ThreadLocalWorkerPool,
+    VariantProcessingError,
     sort_site_strings,
     strip_chr,
 )
@@ -608,62 +610,71 @@ def unfazed(args):
 
     phased_svs = {}
     phased_snvs = {}
-    with ThreadLocalWorkerPool() as worker_pool:
-        concordant_upper_lens = read_collector.compute_concordant_upper_lens(
-            svs + snvs, pedigrees, config, worker_pool, autophaseable
-        )
-        if len(svs) > 0:
-            phased_svs = phase_svs(
-                svs,
-                kids,
-                pedigrees,
-                config.sites,
-                config.threads,
-                config.build,
-                config.no_extended,
-                config.multiread_proc_min,
-                config.quiet,
-                config.ab_homref,
-                config.ab_homalt,
-                config.ab_het,
-                config.min_gt_qual,
-                config.min_depth,
-                config.search_dist,
-                config.insert_size_max_sample,
-                config.stdevs,
-                config.min_map_qual,
-                config.readlen,
-                config.split_error_margin,
-                config=config,
-                concordant_upper_lens=concordant_upper_lens,
-                worker_pool=worker_pool,
+    skip_recorder = SkipRecorder()
+    try:
+        with ThreadLocalWorkerPool() as worker_pool:
+            concordant_upper_lens = read_collector.compute_concordant_upper_lens(
+                svs + snvs, pedigrees, config, worker_pool, autophaseable
             )
-        if len(snvs) > 0:
-            phased_snvs = phase_snvs(
-                snvs,
-                kids,
-                pedigrees,
-                config.sites,
-                config.threads,
-                config.build,
-                config.no_extended,
-                config.multiread_proc_min,
-                config.quiet,
-                config.ab_homref,
-                config.ab_homalt,
-                config.ab_het,
-                config.min_gt_qual,
-                config.min_depth,
-                config.search_dist,
-                config.insert_size_max_sample,
-                config.stdevs,
-                config.min_map_qual,
-                config.readlen,
-                config.split_error_margin,
-                config=config,
-                concordant_upper_lens=concordant_upper_lens,
-                worker_pool=worker_pool,
-            )
+            if len(svs) > 0:
+                phased_svs = phase_svs(
+                    svs,
+                    kids,
+                    pedigrees,
+                    config.sites,
+                    config.threads,
+                    config.build,
+                    config.no_extended,
+                    config.multiread_proc_min,
+                    config.quiet,
+                    config.ab_homref,
+                    config.ab_homalt,
+                    config.ab_het,
+                    config.min_gt_qual,
+                    config.min_depth,
+                    config.search_dist,
+                    config.insert_size_max_sample,
+                    config.stdevs,
+                    config.min_map_qual,
+                    config.readlen,
+                    config.split_error_margin,
+                    config=config,
+                    concordant_upper_lens=concordant_upper_lens,
+                    worker_pool=worker_pool,
+                    skip_recorder=skip_recorder,
+                )
+            if len(snvs) > 0:
+                phased_snvs = phase_snvs(
+                    snvs,
+                    kids,
+                    pedigrees,
+                    config.sites,
+                    config.threads,
+                    config.build,
+                    config.no_extended,
+                    config.multiread_proc_min,
+                    config.quiet,
+                    config.ab_homref,
+                    config.ab_homalt,
+                    config.ab_het,
+                    config.min_gt_qual,
+                    config.min_depth,
+                    config.search_dist,
+                    config.insert_size_max_sample,
+                    config.stdevs,
+                    config.min_map_qual,
+                    config.readlen,
+                    config.split_error_margin,
+                    config=config,
+                    concordant_upper_lens=concordant_upper_lens,
+                    worker_pool=worker_pool,
+                    skip_recorder=skip_recorder,
+                )
+    except VariantProcessingError as err:
+        print(f"ERROR: {err}", file=sys.stderr)
+        raise
+
+    skip_recorder.emit_stderr(quiet=config.quiet)
 
     all_phased = dict(phased_snvs)
     all_phased.update(phased_svs)

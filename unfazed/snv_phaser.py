@@ -1,9 +1,8 @@
 #! /usr/bin/env python
 from __future__ import print_function
 
-from concurrent.futures import wait
 import sys
-from typing import Dict, Optional
+from typing import Dict, FrozenSet, Optional
 
 from . import read_collector
 from .informative_site_finder import autophaseable, find
@@ -13,7 +12,10 @@ from .utils import (
     SEX_KEY,
     ContigResolver,
     PhasingConfig,
+    SkipRecorder,
     ThreadLocalWorkerPool,
+    VariantProcessingError,
+    format_variant_key,
     grch37_par1,
     grch37_par2,
     grch38_par1,
@@ -95,112 +97,122 @@ def _phase_one_snv(
     config: PhasingConfig,
     concordant_upper_lens: Dict[str, float],
     worker_pool: ThreadLocalWorkerPool,
+    skip_recorder: Optional[SkipRecorder] = None,
+    active_samples: Optional[FrozenSet[str]] = None,
 ):
-    ctx = worker_pool.get_context()
-    vcf_filehandle, sample_dict, resolver = ctx.get_vcf_with_meta(vcf)
+    vkey = format_variant_key(denovo)
+    try:
+        ctx = worker_pool.get_context()
+        req_samples = (
+            active_samples
+            if active_samples is not None
+            else frozenset((denovo["kid"],))
+        )
+        vcf_filehandle, sample_dict, resolver = ctx.get_vcf_with_meta(
+            vcf, samples=req_samples
+        )
 
-    region = {
-        "chrom": denovo["chrom"],
-        "start": denovo["start"],
-        "end": denovo["end"],
-    }
-    if denovo["kid"] not in sample_dict:
-        return None
-    ref, alts = get_refalt(
-        region["chrom"],
-        region["start"],
-        vcf_filehandle,
-        sample_dict[denovo["kid"]],
-        resolver=resolver,
-    )
-    if len(alts) < 1:
-        if not config.quiet:
-            print(
-                "No usable genotype for variant {chrom}:{start}-{end}".format(**region),
-                file=sys.stderr,
+        region = {
+            "chrom": denovo["chrom"],
+            "start": denovo["start"],
+            "end": denovo["end"],
+        }
+        if denovo["kid"] not in sample_dict:
+            if skip_recorder is not None:
+                skip_recorder.record("missing_sample_in_sites")
+            return None
+        ref, alts = get_refalt(
+            region["chrom"],
+            region["start"],
+            vcf_filehandle,
+            sample_dict[denovo["kid"]],
+            resolver=resolver,
+        )
+        if len(alts) < 1:
+            if skip_recorder is not None:
+                skip_recorder.record("no_usable_dnm_genotype")
+            return None
+        elif len(alts) > 1:
+            if skip_recorder is not None:
+                skip_recorder.record("multiallelic_dnm_genotype")
+            return None
+        alt = alts[0]
+        informative_sites = denovo["candidate_sites"]
+        bam_path = denovo["bam"]
+        concordant_upper_len = concordant_upper_lens.get(bam_path)
+
+        dnm_reads, concordant_upper_len = collect_reads_snv(
+            bam_path,
+            region,
+            denovo["het_sites"],
+            ref,
+            alt,
+            denovo["cram_ref"],
+            config.no_extended,
+            concordant_upper_len,
+            config.insert_size_max_sample,
+            config.stdevs,
+            config.min_map_qual,
+            config.min_gt_qual,
+            config.readlen,
+            config.split_error_margin,
+            config=config,
+            ctx=ctx,
+        )
+
+        matches = match_informative_sites(dnm_reads, informative_sites)
+
+        if len(matches["alt"]) <= 0 and len(matches["ref"]) <= 0:
+            if skip_recorder is not None:
+                skip_recorder.record("no_overlapping_reads")
+            return None
+
+        counts = phase_by_reads(matches)
+        if dad_id in counts:
+            dad_informative_sites = sort_site_strings(
+                {str(c[1]) for c in counts[dad_id]}
             )
-        return None
-    elif len(alts) > 1:
-        if not config.quiet:
-            print(
-                "Too many genotypes for variant {chrom}:{start}-{end}".format(**region),
-                file=sys.stderr,
+            dad_reads = sorted({c[0].query_name for c in counts[dad_id]})
+        else:
+            dad_informative_sites = []
+            dad_reads = []
+
+        if mom_id in counts:
+            mom_informative_sites = sort_site_strings(
+                {str(c[1]) for c in counts[mom_id]}
             )
-        return None
-    alt = alts[0]
-    informative_sites = denovo["candidate_sites"]
-    bam_path = denovo["bam"]
-    concordant_upper_len = concordant_upper_lens.get(bam_path)
+            mom_reads = sorted({c[0].query_name for c in counts[mom_id]})
+        else:
+            mom_informative_sites = []
+            mom_reads = []
 
-    dnm_reads, concordant_upper_len = collect_reads_snv(
-        bam_path,
-        region,
-        denovo["het_sites"],
-        ref,
-        alt,
-        denovo["cram_ref"],
-        config.no_extended,
-        concordant_upper_len,
-        config.insert_size_max_sample,
-        config.stdevs,
-        config.min_map_qual,
-        config.min_gt_qual,
-        config.readlen,
-        config.split_error_margin,
-        config=config,
-        ctx=ctx,
-    )
-
-    matches = match_informative_sites(dnm_reads, informative_sites)
-
-    if len(matches["alt"]) <= 0 and len(matches["ref"]) <= 0:
-        if not config.quiet:
-            print(
-                "No reads overlap informative sites for variant {chrom}:{start}-{end}".format(
-                    **region
-                ),
-                file=sys.stderr,
-            )
-        return None
-
-    counts = phase_by_reads(matches)
-    if dad_id in counts:
-        dad_informative_sites = sort_site_strings({str(c[1]) for c in counts[dad_id]})
-        dad_reads = sorted({c[0].query_name for c in counts[dad_id]})
-    else:
-        dad_informative_sites = []
-        dad_reads = []
-
-    if mom_id in counts:
-        mom_informative_sites = sort_site_strings({str(c[1]) for c in counts[mom_id]})
-        mom_reads = sorted({c[0].query_name for c in counts[mom_id]})
-    else:
-        mom_informative_sites = []
-        mom_reads = []
-
-    record = {
-        "region": region,
-        "vartype": denovo["vartype"],
-        "kid": denovo["kid"],
-        "dad": dad_id,
-        "mom": mom_id,
-        "dad_sites": dad_informative_sites,
-        "mom_sites": mom_informative_sites,
-        "evidence_type": "readbacked",
-        "dad_reads": dad_reads,
-        "mom_reads": mom_reads,
-        "cnv_dad_sites": "",
-        "cnv_mom_sites": "",
-        "cnv_evidence_type": "",
-    }
-    key = [
-        str(region["chrom"]),
-        str(region["start"]),
-        str(region["end"]),
-        denovo["kid"],
-        denovo["vartype"],
-    ]
-    return "_".join(key), record
+        record = {
+            "region": region,
+            "vartype": denovo["vartype"],
+            "kid": denovo["kid"],
+            "dad": dad_id,
+            "mom": mom_id,
+            "dad_sites": dad_informative_sites,
+            "mom_sites": mom_informative_sites,
+            "evidence_type": "readbacked",
+            "dad_reads": dad_reads,
+            "mom_reads": mom_reads,
+            "cnv_dad_sites": "",
+            "cnv_mom_sites": "",
+            "cnv_evidence_type": "",
+        }
+        key = [
+            str(region["chrom"]),
+            str(region["start"]),
+            str(region["end"]),
+            denovo["kid"],
+            denovo["vartype"],
+        ]
+        return "_".join(key), record
+    except VariantProcessingError:
+        raise
+    except Exception as exc:
+        raise VariantProcessingError(vkey, exc, stage="snv_read_phasing") from exc
 
 
 def multithread_read_phasing(
@@ -272,6 +284,7 @@ def run_read_phasing(
     config: Optional[PhasingConfig] = None,
     concordant_upper_lens: Optional[Dict[str, float]] = None,
     worker_pool: Optional[ThreadLocalWorkerPool] = None,
+    skip_recorder: Optional[SkipRecorder] = None,
 ):
     cfg = config or PhasingConfig(
         sites=str(vcf),
@@ -293,6 +306,8 @@ def run_read_phasing(
     )
     owns_pool = worker_pool is None
     pool = worker_pool if worker_pool is not None else ThreadLocalWorkerPool()
+    owns_skips = skip_recorder is None
+    skips = skip_recorder if skip_recorder is not None else SkipRecorder()
     sites_path = cfg.sites or str(vcf)
 
     try:
@@ -321,9 +336,11 @@ def run_read_phasing(
             whole_region=False,
             config=cfg,
             worker_pool=pool,
+            skip_recorder=skips,
         )
         records = {}
         pending = []
+        active_kids = set()
         for denovo in dnms_with_informative_sites or []:
             dad_id = pedigrees[denovo["kid"]]["dad"]
             mom_id = pedigrees[denovo["kid"]]["mom"]
@@ -331,16 +348,12 @@ def run_read_phasing(
                 continue
 
             if "candidate_sites" not in denovo or len(denovo["candidate_sites"]) == 0:
-                if not cfg.quiet:
-                    print(
-                        "No usable informative sites for variant {}:{}-{}".format(
-                            denovo["chrom"], denovo["start"], denovo["end"]
-                        ),
-                        file=sys.stderr,
-                    )
+                skips.record("no_informative_sites")
                 continue
             pending.append((denovo, dad_id, mom_id))
+            active_kids.add(denovo["kid"])
 
+        active_samples = frozenset(active_kids)
         if cfg.threads != 1 and pending:
             with pool.executor_scope(cfg.threads) as executor:
                 futures = [
@@ -353,13 +366,12 @@ def run_read_phasing(
                         cfg,
                         upper_lens,
                         pool,
+                        skips,
+                        active_samples,
                     )
                     for denovo, dad_id, mom_id in pending
                 ]
-                wait(futures)
                 for fut in futures:
-                    if fut.exception() is not None:
-                        continue
                     res = fut.result()
                     if res is not None:
                         key, record = res
@@ -367,12 +379,22 @@ def run_read_phasing(
         else:
             for denovo, dad_id, mom_id in pending:
                 res = _phase_one_snv(
-                    denovo, sites_path, dad_id, mom_id, cfg, upper_lens, pool
+                    denovo,
+                    sites_path,
+                    dad_id,
+                    mom_id,
+                    cfg,
+                    upper_lens,
+                    pool,
+                    skips,
+                    active_samples,
                 )
                 if res is not None:
                     key, record = res
                     records[key] = record
 
+        if owns_skips:
+            skips.emit_stderr(quiet=cfg.quiet)
         return records
     finally:
         if owns_pool:
@@ -462,6 +484,7 @@ def phase_snvs(
     config: Optional[PhasingConfig] = None,
     concordant_upper_lens: Optional[Dict[str, float]] = None,
     worker_pool: Optional[ThreadLocalWorkerPool] = None,
+    skip_recorder: Optional[SkipRecorder] = None,
 ):
     cfg = config or PhasingConfig(
         sites=str(sites),
@@ -504,4 +527,5 @@ def phase_snvs(
         config=cfg,
         concordant_upper_lens=concordant_upper_lens,
         worker_pool=worker_pool,
+        skip_recorder=skip_recorder,
     )
