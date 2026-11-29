@@ -9,19 +9,16 @@ from .informative_site_finder import SITE_FINDING_SKIP_REASONS, autophaseable, f
 from .read_collector import bam_has_contig, collect_reads_sv
 from .site_searcher import match_informative_sites
 from .utils import (
-    SEX_KEY,
+    DEFAULT_FIXES,
     PhasingConfig,
     SkipRecorder,
     ThreadLocalWorkerPool,
     VariantProcessingError,
+    build_record_key,
     format_variant_key,
-    grch37_par1,
-    grch37_par2,
-    grch38_par1,
-    grch38_par2,
+    is_autophaseable,
     ref_to_query_pos,
     sort_site_strings,
-    strip_chr,
 )
 
 
@@ -165,14 +162,17 @@ def _phase_one_sv_reads(
             "cnv_mom_sites": "",
             "cnv_evidence_type": "",
         }
-        key = [
-            str(region["chrom"]),
-            str(region["start"]),
-            str(region["end"]),
+        rec_key = build_record_key(
+            region["chrom"],
+            region["start"],
+            region["end"],
             denovo["kid"],
             denovo["vartype"],
-        ]
-        return "_".join(key), record
+            ref=denovo.get("ref"),
+            alt=denovo.get("alt"),
+            fix_refalt=config.fix_enabled("fix-refalt"),
+        )
+        return rec_key, record
     except VariantProcessingError:
         raise
     except Exception as exc:
@@ -277,7 +277,7 @@ def run_read_phasing(
             pedigrees,
             cfg,
             pool,
-            autophaseable,
+            lambda d, p, b: autophaseable(d, p, b, config=cfg),
             concordant_upper_lens=concordant_upper_lens,
         )
         dnms_with_informative_sites = find(
@@ -304,7 +304,9 @@ def run_read_phasing(
         for denovo in dnms_with_informative_sites or []:
             dad_id = pedigrees[denovo["kid"]]["dad"]
             mom_id = pedigrees[denovo["kid"]]["mom"]
-            if autophase(denovo, pedigrees, records, dad_id, mom_id, cfg.build):
+            if autophase(
+                denovo, pedigrees, records, dad_id, mom_id, cfg.build, config=cfg
+            ):
                 continue
 
             if "candidate_sites" not in denovo or len(denovo["candidate_sites"]) == 0:
@@ -350,7 +352,9 @@ def run_read_phasing(
             pool.close_all()
 
 
-def _phase_one_sv_cnv(denovo, dad_id, mom_id):
+def _phase_one_sv_cnv(
+    denovo, dad_id, mom_id, config: Optional[PhasingConfig] = None
+):
     vkey = format_variant_key(denovo)
     try:
         region = {
@@ -367,7 +371,7 @@ def _phase_one_sv_cnv(denovo, dad_id, mom_id):
         for parent in evidence_items:
             if parent in origin_data and len(origin_data[parent]) > 0:
                 evidence_items[parent] = sort_site_strings(
-                    [str(o["pos"]) for o in origin_data[parent]]
+                    {str(o["pos"]) for o in origin_data[parent]}
                 )
 
         record = {
@@ -385,53 +389,67 @@ def _phase_one_sv_cnv(denovo, dad_id, mom_id):
             "dad_reads": [],
             "mom_reads": [],
         }
-        key = [
-            str(region["chrom"]),
-            str(region["start"]),
-            str(region["end"]),
+        fix_refalt = (
+            config.fix_enabled("fix-refalt")
+            if config is not None
+            else DEFAULT_FIXES["fix-refalt"]
+        )
+        rec_key = build_record_key(
+            region["chrom"],
+            region["start"],
+            region["end"],
             denovo["kid"],
             denovo["vartype"],
-        ]
-        return "_".join(key), record
+            ref=denovo.get("ref"),
+            alt=denovo.get("alt"),
+            fix_refalt=fix_refalt,
+        )
+        return rec_key, record
     except VariantProcessingError:
         raise
     except Exception as exc:
         raise VariantProcessingError(vkey, exc, stage="sv_cnv_phasing") from exc
 
 
-def multithread_cnv_phasing(denovo, records, dad_id, mom_id):
-    res = _phase_one_sv_cnv(denovo, dad_id, mom_id)
+def multithread_cnv_phasing(
+    denovo, records, dad_id, mom_id, config: Optional[PhasingConfig] = None
+):
+    res = _phase_one_sv_cnv(denovo, dad_id, mom_id, config=config)
     if res is not None:
         key, record = res
         records[key] = record
 
 
-def autophase(denovo, pedigrees, records, dad_id, mom_id, build):
+def autophase(
+    denovo,
+    pedigrees,
+    records,
+    dad_id,
+    mom_id,
+    build,
+    config: Optional[PhasingConfig] = None,
+):
     """
     variants in males on the X or Y chromosome and not in the
     pseudoautosomal regions can be automatically phased to the
     dad (if Y) or mom (if x)
     """
-    chrom = strip_chr(denovo["chrom"]).lower()
-    if chrom not in ["y", "x"]:
-        return False
-    if int(pedigrees[denovo["kid"]]["sex"]) != SEX_KEY["male"]:
-        return False
-    if build not in ["37", "38"]:
-        return False
-
-    if build == "37":
-        par1 = grch37_par1
-        par2 = grch37_par2
-
-    if build == "38":
-        par1 = grch38_par1
-        par2 = grch38_par2
-
-    if (
-        par1[chrom][0] <= denovo["start"] <= par1[chrom][1]
-        or par2[chrom][0] <= denovo["start"] <= par2[chrom][1]
-    ):
+    fix_par = (
+        config.fix_enabled("fix-par")
+        if config is not None
+        else DEFAULT_FIXES["fix-par"]
+    )
+    fix_sv_auto = (
+        config.fix_enabled("fix-sv-autophase")
+        if config is not None
+        else DEFAULT_FIXES["fix-sv-autophase"]
+    )
+    fix_refalt = (
+        config.fix_enabled("fix-refalt")
+        if config is not None
+        else DEFAULT_FIXES["fix-refalt"]
+    )
+    if not is_autophaseable(denovo, pedigrees, build, fix_par=fix_par):
         return False
 
     region = {
@@ -455,14 +473,20 @@ def autophase(denovo, pedigrees, records, dad_id, mom_id, build):
         "mom_reads": [],
     }
 
-    key = [
-        str(region["chrom"]),
-        str(region["start"]),
-        str(region["end"]),
+    rec_key = build_record_key(
+        region["chrom"],
+        region["start"],
+        region["end"],
         denovo["kid"],
         denovo["vartype"],
-    ]
-    records["_".join(key)] = record
+        ref=denovo.get("ref"),
+        alt=denovo.get("alt"),
+        fix_refalt=fix_refalt,
+    )
+    records[rec_key] = record
+    if fix_sv_auto:
+        return True
+    return None
 
 
 def run_cnv_phasing(
@@ -510,16 +534,14 @@ def run_cnv_phasing(
             denovo = dict(orig)
             dad_id = pedigrees[denovo["kid"]]["dad"]
             mom_id = pedigrees[denovo["kid"]]["mom"]
-            # v1.0.3 sv autophase() never returns True (audit A.2, fixed in Step 5),
-            # so it only adds the SEX-CHROM record here; insertion order is kept.
-            if autophase(denovo, pedigrees, records, dad_id, mom_id, cfg.build):
+            if autophase(
+                denovo, pedigrees, records, dad_id, mom_id, cfg.build, config=cfg
+            ):
                 continue
-            # Only non-autophaseable DEL/DUP records can be CNV-phased. Sweeping the
-            # rest (INV/BND/CPX windows, autophaseable sex-chromosome SVs) produced
-            # site lists that were never used, so they are not swept at all.
+            # Only non-autophaseable DEL/DUP records can be CNV-phased.
             if denovo["vartype"] not in ["DEL", "DUP"]:
                 continue
-            if autophaseable(denovo, pedigrees, cfg.build):
+            if autophaseable(denovo, pedigrees, cfg.build, config=cfg):
                 continue
             to_sweep.append(denovo)
 
@@ -556,7 +578,7 @@ def run_cnv_phasing(
         if cfg.threads != 1 and pending:
             with pool.executor_scope(cfg.threads) as executor:
                 futures = [
-                    executor.submit(_phase_one_sv_cnv, denovo, dad_id, mom_id)
+                    executor.submit(_phase_one_sv_cnv, denovo, dad_id, mom_id, cfg)
                     for denovo, dad_id, mom_id in pending
                 ]
                 for fut in futures:
@@ -566,7 +588,7 @@ def run_cnv_phasing(
                         records[key] = record
         else:
             for denovo, dad_id, mom_id in pending:
-                res = _phase_one_sv_cnv(denovo, dad_id, mom_id)
+                res = _phase_one_sv_cnv(denovo, dad_id, mom_id, config=cfg)
                 if res is not None:
                     key, record = res
                     records[key] = record
@@ -634,7 +656,7 @@ def phase_svs(
             pedigrees,
             cfg,
             pool,
-            autophaseable,
+            lambda d, p, b: autophaseable(d, p, b, config=cfg),
             concordant_upper_lens=concordant_upper_lens,
         )
         cnv_records = run_cnv_phasing(
@@ -677,9 +699,16 @@ def phase_svs(
             worker_pool=pool,
             skip_recorder=skips,
         )
+        fix_sv_auto = cfg.fix_enabled("fix-sv-autophase")
         for key in cnv_records:
             if key not in read_records:
                 read_records[key] = cnv_records[key]
+            elif fix_sv_auto and (
+                cnv_records[key].get("evidence_type") == "SEX-CHROM"
+                or read_records[key].get("evidence_type") == "SEX-CHROM"
+            ):
+                # SEX-CHROM records skip the merge so evidence_type stays "SEX-CHROM" (UET=6).
+                continue
             else:
                 read_records[key]["cnv_dad_sites"] = cnv_records[key]["cnv_dad_sites"]
                 read_records[key]["cnv_mom_sites"] = cnv_records[key]["cnv_mom_sites"]

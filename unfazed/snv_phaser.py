@@ -9,20 +9,19 @@ from .informative_site_finder import SITE_FINDING_SKIP_REASONS, autophaseable, f
 from .read_collector import bam_has_contig, collect_reads_snv
 from .site_searcher import match_informative_sites
 from .utils import (
-    SEX_KEY,
+    DEFAULT_FIXES,
+    HET,
+    HOM_ALT,
     ContigResolver,
     PhasingConfig,
     SkipRecorder,
     ThreadLocalWorkerPool,
     VariantProcessingError,
+    build_record_key,
     format_variant_key,
-    grch37_par1,
-    grch37_par2,
-    grch38_par1,
-    grch38_par2,
+    is_autophaseable,
     ref_to_query_pos,
     sort_site_strings,
-    strip_chr,
 )
 
 
@@ -71,20 +70,53 @@ def phase_by_reads(matches):
 
 
 def get_refalt(
-    chrom, pos, vcf_filehandle, kid_idx, resolver: Optional[ContigResolver] = None
+    chrom,
+    pos,
+    vcf_filehandle,
+    kid_idx,
+    resolver: Optional[ContigResolver] = None,
+    fix_refalt: Optional[bool] = None,
 ):
-    alts = []
-    ref = None
+    use_fix = DEFAULT_FIXES["fix-refalt"] if fix_refalt is None else bool(fix_refalt)
     res = resolver or ContigResolver.from_vcf(vcf_filehandle)
-    region = res.format_tabix_region(chrom, int(pos), int(pos) + 1)
-    if region is None:
+
+    if not use_fix:
+        alts = []
+        ref = None
+        region = res.format_tabix_region(chrom, int(pos), int(pos) + 1)
+        if region is None:
+            return ref, alts
+        for variant in vcf_filehandle(region):
+            if ref is None:
+                ref = variant.REF
+            for alt in variant.ALT:
+                alts.append(alt)
         return ref, alts
+
+    start0 = int(pos)
+    pos1 = start0 + 1
+    region = res.format_tabix_region(chrom, pos1, pos1)
+    if region is None:
+        return None, []
+
+    usable = []
     for variant in vcf_filehandle(region):
-        if ref is None:
-            ref = variant.REF
-        for alt in variant.ALT:
-            alts.append(alt)
-    return ref, alts
+        if int(variant.start) != start0:
+            continue
+        kid_gt = int(variant.gt_types[kid_idx])
+        if kid_gt not in (HET, HOM_ALT):
+            continue
+        raw_alts = [str(a) for a in (variant.ALT or [])]
+        if len(raw_alts) > 1:
+            return str(variant.REF), raw_alts
+        if len(raw_alts) == 1 and raw_alts[0] != "*":
+            usable.append((str(variant.REF), raw_alts[0]))
+
+    if not usable:
+        return None, []
+    if len(usable) > 1:
+        return usable[0][0], [u[1] for u in usable]
+    return usable[0][0], [usable[0][1]]
 
 
 def _phase_one_snv(
@@ -101,40 +133,63 @@ def _phase_one_snv(
     vkey = format_variant_key(denovo)
     try:
         ctx = worker_pool.get_context()
-        req_samples = (
-            active_samples
-            if active_samples is not None
-            else frozenset((denovo["kid"],))
-        )
-        vcf_filehandle, sample_dict, resolver = ctx.get_vcf_with_meta(
-            vcf, samples=req_samples
-        )
+        fix_refalt = config.fix_enabled("fix-refalt")
 
         region = {
             "chrom": denovo["chrom"],
             "start": denovo["start"],
             "end": denovo["end"],
         }
-        if denovo["kid"] not in sample_dict:
-            if skip_recorder is not None:
-                skip_recorder.record("missing_sample_in_sites", variant_key=vkey)
-            return None
-        ref, alts = get_refalt(
-            region["chrom"],
-            region["start"],
-            vcf_filehandle,
-            sample_dict[denovo["kid"]],
-            resolver=resolver,
-        )
-        if len(alts) < 1:
-            if skip_recorder is not None:
-                skip_recorder.record("no_usable_dnm_genotype", variant_key=vkey)
-            return None
-        elif len(alts) > 1:
-            if skip_recorder is not None:
-                skip_recorder.record("multiallelic_dnm_genotype", variant_key=vkey)
-            return None
-        alt = alts[0]
+
+        if fix_refalt and denovo.get("ref") is not None and (
+            denovo.get("alt") is not None or "alts" in denovo
+        ):
+            raw_alts = (
+                list(denovo["alts"])
+                if "alts" in denovo and denovo["alts"] is not None
+                else ([str(denovo["alt"])] if denovo.get("alt") else [])
+            )
+            if len(raw_alts) > 1:
+                if skip_recorder is not None:
+                    skip_recorder.record("multiallelic_dnm_genotype", variant_key=vkey)
+                return None
+            if len(raw_alts) < 1 or raw_alts[0] == "*":
+                if skip_recorder is not None:
+                    skip_recorder.record("no_usable_dnm_genotype", variant_key=vkey)
+                return None
+            ref = str(denovo["ref"])
+            alt = str(raw_alts[0])
+        else:
+            req_samples = (
+                active_samples
+                if active_samples is not None
+                else frozenset((denovo["kid"],))
+            )
+            vcf_filehandle, sample_dict, resolver = ctx.get_vcf_with_meta(
+                vcf, samples=req_samples
+            )
+            if denovo["kid"] not in sample_dict:
+                if skip_recorder is not None:
+                    skip_recorder.record("missing_sample_in_sites", variant_key=vkey)
+                return None
+            ref, alts = get_refalt(
+                region["chrom"],
+                region["start"],
+                vcf_filehandle,
+                sample_dict[denovo["kid"]],
+                resolver=resolver,
+                fix_refalt=fix_refalt,
+            )
+            if len(alts) < 1:
+                if skip_recorder is not None:
+                    skip_recorder.record("no_usable_dnm_genotype", variant_key=vkey)
+                return None
+            elif len(alts) > 1:
+                if skip_recorder is not None:
+                    skip_recorder.record("multiallelic_dnm_genotype", variant_key=vkey)
+                return None
+            alt = alts[0]
+
         informative_sites = denovo["candidate_sites"]
         bam_path = denovo["bam"]
         if not bam_has_contig(ctx, bam_path, denovo["cram_ref"], region["chrom"]):
@@ -203,14 +258,17 @@ def _phase_one_snv(
             "cnv_mom_sites": "",
             "cnv_evidence_type": "",
         }
-        key = [
-            str(region["chrom"]),
-            str(region["start"]),
-            str(region["end"]),
+        rec_key = build_record_key(
+            region["chrom"],
+            region["start"],
+            region["end"],
             denovo["kid"],
             denovo["vartype"],
-        ]
-        return "_".join(key), record
+            ref=denovo.get("ref"),
+            alt=denovo.get("alt"),
+            fix_refalt=fix_refalt,
+        )
+        return rec_key, record
     except VariantProcessingError:
         raise
     except Exception as exc:
@@ -318,7 +376,7 @@ def run_read_phasing(
             pedigrees,
             cfg,
             pool,
-            autophaseable,
+            lambda d, p, b: autophaseable(d, p, b, config=cfg),
             concordant_upper_lens=concordant_upper_lens,
         )
         dnms_with_informative_sites = find(
@@ -346,7 +404,9 @@ def run_read_phasing(
         for denovo in dnms_with_informative_sites or []:
             dad_id = pedigrees[denovo["kid"]]["dad"]
             mom_id = pedigrees[denovo["kid"]]["mom"]
-            if autophase(denovo, pedigrees, records, dad_id, mom_id, cfg.build):
+            if autophase(
+                denovo, pedigrees, records, dad_id, mom_id, cfg.build, config=cfg
+            ):
                 continue
 
             if "candidate_sites" not in denovo or len(denovo["candidate_sites"]) == 0:
@@ -405,32 +465,31 @@ def run_read_phasing(
             pool.close_all()
 
 
-def autophase(denovo, pedigrees, records, dad_id, mom_id, build):
+def autophase(
+    denovo,
+    pedigrees,
+    records,
+    dad_id,
+    mom_id,
+    build,
+    config: Optional[PhasingConfig] = None,
+):
     """
     variants in males on the X or Y chromosome and not in the
     pseudoautosomal regions can be automatically phased to the
     dad (if Y) or mom (if x)
     """
-    chrom = strip_chr(denovo["chrom"]).lower()
-    if chrom not in ["y", "x"]:
-        return False
-    if int(pedigrees[denovo["kid"]]["sex"]) != SEX_KEY["male"]:
-        return False
-    if build not in ["37", "38"]:
-        return False
-
-    if build == "37":
-        par1 = grch37_par1
-        par2 = grch37_par2
-
-    if build == "38":
-        par1 = grch38_par1
-        par2 = grch38_par2
-
-    if (
-        par1[chrom][0] <= denovo["start"] <= par1[chrom][1]
-        or par2[chrom][0] <= denovo["start"] <= par2[chrom][1]
-    ):
+    fix_par = (
+        config.fix_enabled("fix-par")
+        if config is not None
+        else DEFAULT_FIXES["fix-par"]
+    )
+    fix_refalt = (
+        config.fix_enabled("fix-refalt")
+        if config is not None
+        else DEFAULT_FIXES["fix-refalt"]
+    )
+    if not is_autophaseable(denovo, pedigrees, build, fix_par=fix_par):
         return False
 
     region = {
@@ -453,14 +512,17 @@ def autophase(denovo, pedigrees, records, dad_id, mom_id, build):
         "dad_reads": [],
         "mom_reads": [],
     }
-    key = [
-        str(region["chrom"]),
-        str(region["start"]),
-        str(region["end"]),
+    rec_key = build_record_key(
+        region["chrom"],
+        region["start"],
+        region["end"],
         denovo["kid"],
         denovo["vartype"],
-    ]
-    records["_".join(key)] = record
+        ref=denovo.get("ref"),
+        alt=denovo.get("alt"),
+        fix_refalt=fix_refalt,
+    )
+    records[rec_key] = record
     return True
 
 

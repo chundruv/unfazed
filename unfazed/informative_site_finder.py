@@ -7,10 +7,12 @@ import sys
 from typing import Any, Dict, FrozenSet, List, Optional, Tuple
 
 from .utils import (
+    DEFAULT_FIXES,
     HET,
     HOM_ALT,
     HOM_REF,
     SEX_KEY,
+    SNV_TYPES,
     ContigResolver,
     PhasingConfig,
     SkipRecorder,
@@ -18,11 +20,7 @@ from .utils import (
     VariantProcessingError,
     clamp_tabix_interval,
     format_variant_key,
-    grch37_par1,
-    grch37_par2,
-    grch38_par1,
-    grch38_par2,
-    strip_chr,
+    is_autophaseable,
 )
 
 _VALID_GTS = (HOM_REF, HET, HOM_ALT)
@@ -116,6 +114,25 @@ def get_kid_allele(
         and kid_tot > config.min_depth
     ):
         if genotypes[kid_idx] == HET:
+            kid_alt_allele_bal = kid_ad / float(kid_tot)
+            if config.fix_enabled("fix-dup-check"):
+                parent_gts = {genotypes[dad_idx], genotypes[mom_idx]}
+                if parent_gts == {HOM_REF, HOM_ALT}:
+                    if kid_alt_allele_bal >= 0.67:
+                        return "alt_parent"
+                    elif kid_alt_allele_bal <= 0.33:
+                        return "ref_parent"
+                    return None
+                elif parent_gts == {HET, HOM_REF}:
+                    if kid_alt_allele_bal >= 0.67:
+                        return "alt_parent"
+                    return None
+                elif parent_gts == {HET, HOM_ALT}:
+                    if kid_alt_allele_bal <= 0.33:
+                        return "ref_parent"
+                    return None
+                return None
+
             dad_rd = int(ref_depths[dad_idx])
             dad_ad = int(alt_depths[dad_idx])
             mom_rd = int(ref_depths[mom_idx])
@@ -132,7 +149,6 @@ def get_kid_allele(
             ):
                 return None
 
-            kid_alt_allele_bal = kid_ad / float(kid_tot)
             dad_alt_allele_bal = dad_ad / float(dad_tot)
             mom_alt_allele_bal = mom_ad / float(mom_tot)
             if (
@@ -152,34 +168,20 @@ def get_kid_allele(
     return None
 
 
-def autophaseable(denovo, pedigrees, build):
+def autophaseable(
+    denovo, pedigrees, build, config: Optional[PhasingConfig] = None
+):
     """
     variants in males on the X or Y chromosome and not in the
     pseudoautosomal regions can be automatically phased to the
     dad (if Y) or mom (if x)
     """
-    chrom = strip_chr(denovo["chrom"]).lower()
-    if chrom not in ["y", "x"]:
-        return False
-    if int(pedigrees[denovo["kid"]]["sex"]) != SEX_KEY["male"]:
-        return False
-    if build not in ["37", "38"]:
-        return False
-
-    if build == "37":
-        par1 = grch37_par1
-        par2 = grch37_par2
-
-    if build == "38":
-        par1 = grch38_par1
-        par2 = grch38_par2
-
-    if (
-        par1[chrom][0] <= denovo["start"] <= par1[chrom][1]
-        or par2[chrom][0] <= denovo["start"] <= par2[chrom][1]
-    ):
-        return False
-    return True
+    fix_par = (
+        config.fix_enabled("fix-par")
+        if config is not None
+        else DEFAULT_FIXES["fix-par"]
+    )
+    return is_autophaseable(denovo, pedigrees, build, fix_par=fix_par)
 
 
 def _build_site_config(
@@ -224,7 +226,7 @@ class _DnmTarget:
     variant_key: str
     start: int
     end: int
-    span_lt_20: bool
+    exclude_self_span: bool
     has_vartype: bool
     vartype: str
     kid_id: str
@@ -331,7 +333,7 @@ def _sweep_cluster_batch(
                         tgt = targets[j]
                         if v_chrom == "X" and tgt.legacy_male_x_skip:
                             continue
-                        if tgt.span_lt_20 and (tgt.start <= pos0 < tgt.end):
+                        if tgt.exclude_self_span and (tgt.start <= pos0 < tgt.end):
                             continue
                         matched_targets.append(tgt)
 
@@ -513,7 +515,7 @@ def _sweep_informative_sites(
 
         vkey = format_variant_key(denovo)
         try:
-            if autophaseable(denovo, pedigrees, cfg.build):
+            if autophaseable(denovo, pedigrees, cfg.build, config=cfg):
                 continue
             kid_id = denovo["kid"]
             dad_id = pedigrees[kid_id]["dad"]
@@ -576,19 +578,30 @@ def _sweep_informative_sites(
 
             start0 = int(denovo["start"])
             end0 = int(denovo["end"])
+            has_vt = "vartype" in denovo
+            vt_str = str(denovo.get("vartype", ""))
+            if cfg.fix_enabled("fix-refalt") and (
+                not has_vt or vt_str.upper() in SNV_TYPES
+            ):
+                exclude_self = True
+            else:
+                exclude_self = (end0 - start0) < 20
             tgt = _DnmTarget(
                 idx=idx,
                 denovo=denovo,
                 variant_key=vkey,
                 start=start0,
                 end=end0,
-                span_lt_20=(end0 - start0) < 20,
-                has_vartype="vartype" in denovo,
-                vartype=str(denovo.get("vartype", "")),
+                exclude_self_span=exclude_self,
+                has_vartype=has_vt,
+                vartype=vt_str,
                 kid_id=kid_id,
                 dad_id=dad_id,
                 mom_id=mom_id,
-                legacy_male_x_skip=(pedigrees[kid_id]["sex"] == SEX_KEY["male"]),
+                legacy_male_x_skip=(
+                    (not cfg.fix_enabled("fix-io-gt"))
+                    and (pedigrees[kid_id]["sex"] == SEX_KEY["male"])
+                ),
             )
             chrom_list = intervals_by_chrom.setdefault(resolved_chrom, [])
             for w_start, w_end in dnm_ivs:

@@ -10,6 +10,7 @@ import pysam
 from .site_searcher import binary_search
 from .utils import (
     CIGAR_MAP,
+    DEFAULT_FIXES,
     ContigResolver,
     PhasingConfig,
     ThreadLocalWorkerPool,
@@ -492,11 +493,17 @@ def group_reads_by_haplotype(
     extended_rb_read_goal=1000000,
     contig_resolver: Optional[ContigResolver] = None,
     window_pool: Optional[ReadWindowPool] = None,
+    config: Optional[PhasingConfig] = None,
 ):
     """
     using the heterozygous sites to group the reads into those which come from the same
     haplotype as the de novo variant (alt) and those that don't (ref)
     """
+    fix_io_gt = (
+        config.fix_enabled("fix-io-gt")
+        if config is not None
+        else DEFAULT_FIXES["fix-io-gt"]
+    )
     resolver = contig_resolver or ContigResolver.from_alignment(bamfile)
     resolved_chrom = resolver.resolve(region["chrom"])
     if het_sites and resolved_chrom is None:
@@ -575,12 +582,19 @@ def group_reads_by_haplotype(
                     continue
                 if read.query_name not in read_sites:
                     read_sites[read.query_name] = []
-                if het_site["pos"] not in site_reads:
-                    site_reads[het_site["pos"]] = []
+                if fix_io_gt:
+                    for match_site in match_sites:
+                        read_sites[read.query_name].append(match_site)
+                        site_reads.setdefault(match_site["pos"], []).append(
+                            read.query_name
+                        )
+                else:
+                    if het_site["pos"] not in site_reads:
+                        site_reads[het_site["pos"]] = []
 
-                for match_site in match_sites:
-                    read_sites[read.query_name].append(match_site)
-                    site_reads[het_site["pos"]].append(read.query_name)
+                    for match_site in match_sites:
+                        read_sites[read.query_name].append(match_site)
+                        site_reads[het_site["pos"]].append(read.query_name)
             except ValueError:
                 continue
 
@@ -819,6 +833,7 @@ def collect_reads_snv(
             extended_rb_read_goal=insert_size_max_sample,
             contig_resolver=resolver,
             window_pool=window_pool,
+            config=config,
         )
         return informative_reads, concordant_upper_len
     finally:
@@ -981,6 +996,7 @@ def collect_reads_sv(
             extended_rb_read_goal=insert_size_max_sample,
             contig_resolver=resolver,
             window_pool=window_pool,
+            config=config,
         )
         return informative_reads, concordant_upper_len
     finally:

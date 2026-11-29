@@ -31,8 +31,9 @@ def setup_args():
     parser.add_argument(
         "-d",
         "--dnms",
-        help="valid VCF OR BED file of the DNMs of interest> If BED,"
-        + " must contain chrom, start, end, kid_id, var_type columns",
+        help="valid VCF OR BED file of the DNMs of interest. If BED, "
+        + "must contain chrom, start, end, kid_id, var_type columns "
+        + "(INDEL BED convention: 0-based anchor start = variant.start, end = start + len(REF))",
         required=True,
     )
 
@@ -180,8 +181,8 @@ def setup_args():
     parser.add_argument(
         "--evidence-min-ratio",
         help="minimum ratio of evidence for a parent to provide an unambiguous call. Default 10:1",
-        type=int,
-        default="10",
+        type=float,
+        default=10.0,
     )
     parser.add_argument(
         "--search-dist",

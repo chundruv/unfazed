@@ -34,35 +34,45 @@ CIGAR_MAP = {
     8: "X",
     9: "B",
 }
-# https://www.ncbi.nlm.nih.gov/grc/human
+# Official NCBI GRC pseudoautosomal regions stored 0-based half-open [start, end):
+# GRCh37 (X len 155,270,560; Y len 59,373,566):
+#   PAR1: X 1-based [60001, 2699520], Y 1-based [10001, 2649520]
+#   PAR2: X 1-based [154931044, 155260560], Y 1-based [59034050, 59363566]
 grch37_par1 = {
-    "x": [10001, 2781479],
-    "y": [10001, 2781479],
+    "x": [60000, 2699520],
+    "y": [10000, 2649520],
 }
 grch37_par2 = {
-    "x": [155701383, 156030895],
-    "y": [56887903, 57217415],
+    "x": [154931043, 155260560],
+    "y": [59034049, 59363566],
 }
 
+# GRCh38 (X len 156,040,895; Y len 57,227,415):
+#   PAR1: X 1-based [10001, 2781479], Y 1-based [10001, 2781479]
+#   PAR2: X 1-based [155701383, 156030895], Y 1-based [56887903, 57217415]
 grch38_par1 = {
-    "x": [60001, 2699520],
-    "y": [10001, 2649520],
+    "x": [10000, 2781479],
+    "y": [10000, 2781479],
 }
-
 grch38_par2 = {
-    "x": [154931044, 155260560],
-    "y": [59034050, 59363566],
+    "x": [155701382, 156030895],
+    "y": [56887902, 57217415],
 }
 
+_LEGACY_GRCH37_PAR1 = {"x": [10001, 2781479], "y": [10001, 2781479]}
+_LEGACY_GRCH37_PAR2 = {"x": [155701383, 156030895], "y": [56887903, 57217415]}
+_LEGACY_GRCH38_PAR1 = {"x": [60001, 2699520], "y": [10001, 2649520]}
+_LEGACY_GRCH38_PAR2 = {"x": [154931044, 155260560], "y": [59034050, 59363566]}
 
-# Step 5 defect-fix switches (all False in Steps 2-4 so output matches v1.0.3; enabled in Step 5).
+
+# Step 5 defect-fix switches (on by default from Step 5).
 DEFAULT_FIXES: Dict[str, bool] = {
-    "fix-par": False,
-    "fix-sv-autophase": False,
-    "fix-ab-contradiction": False,
-    "fix-refalt": False,
-    "fix-dup-check": False,
-    "fix-io-gt": False,
+    "fix-par": True,
+    "fix-sv-autophase": True,
+    "fix-ab-contradiction": True,
+    "fix-refalt": True,
+    "fix-dup-check": True,
+    "fix-io-gt": True,
 }
 
 # Step 6 read-selection and heuristic switches (all False until Step 8 freeze).
@@ -211,6 +221,9 @@ class PhasingConfig:
         object.__setattr__(self, "ab_homref", _coerce_float_pair(self.ab_homref))
         object.__setattr__(self, "ab_homalt", _coerce_float_pair(self.ab_homalt))
         object.__setattr__(self, "ab_het", _coerce_float_pair(self.ab_het))
+        object.__setattr__(
+            self, "evidence_min_ratio", float(self.evidence_min_ratio)
+        )
 
         fix_keys = (
             self.fixes.keys()
@@ -589,6 +602,62 @@ def get_prefix(vcf: Any) -> str:
     return ""
 
 
+def is_autophaseable(
+    denovo: Mapping[str, Any],
+    pedigrees: Mapping[str, Any],
+    build: str,
+    fix_par: bool = True,
+) -> bool:
+    """Return True iff ``denovo`` is a male X/Y variant outside pseudoautosomal regions.
+
+    With ``fix_par=True`` (default), checks 0-based half-open ``[start, end)``
+    overlap against the corrected GRC PAR1/PAR2 tables; any overlap blocks
+    autophasing.
+    """
+    chrom = strip_chr(str(denovo["chrom"])).lower()
+    if chrom not in ("x", "y"):
+        return False
+    if int(pedigrees[denovo["kid"]]["sex"]) != SEX_KEY["male"]:
+        return False
+    build_str = str(build)
+    if build_str not in ("37", "38"):
+        return False
+
+    start = int(denovo["start"])
+    if not fix_par:
+        par1 = _LEGACY_GRCH37_PAR1 if build_str == "37" else _LEGACY_GRCH38_PAR1
+        par2 = _LEGACY_GRCH37_PAR2 if build_str == "37" else _LEGACY_GRCH38_PAR2
+        return not (
+            par1[chrom][0] <= start <= par1[chrom][1]
+            or par2[chrom][0] <= start <= par2[chrom][1]
+        )
+
+    end = max(start + 1, int(denovo.get("end", start + 1)))
+    par1 = grch37_par1 if build_str == "37" else grch38_par1
+    par2 = grch37_par2 if build_str == "37" else grch38_par2
+    for par in (par1[chrom], par2[chrom]):
+        if start < par[1] and end > par[0]:
+            return False
+    return True
+
+
+def build_record_key(
+    chrom: Any,
+    start: Any,
+    end: Any,
+    kid: Any,
+    vartype: Any,
+    ref: Optional[str] = None,
+    alt: Optional[str] = None,
+    fix_refalt: bool = True,
+) -> str:
+    """Build phased record dictionary key, including ``(ref, alt)`` for VCF inputs."""
+    base = f"{chrom}_{start}_{end}_{kid}_{vartype}"
+    if fix_refalt and ref is not None and alt is not None:
+        return f"{base}_{ref}_{alt}"
+    return base
+
+
 def format_variant_key(denovo: Mapping[str, Any]) -> str:
     """Format a canonical human- and machine-readable DNM variant identifier."""
     chrom = str(denovo.get("chrom", "?"))
@@ -596,6 +665,13 @@ def format_variant_key(denovo: Mapping[str, Any]) -> str:
     end = denovo.get("end", "?")
     kid = str(denovo.get("kid", "?"))
     vartype = str(denovo.get("vartype", "?"))
+    ref = denovo.get("ref")
+    alt = denovo.get("alt")
+    if ref is not None and alt is not None:
+        return (
+            f"{chrom}_{start}_{end}_{kid}_{vartype}_{ref}_{alt} "
+            f"({chrom}:{start}-{end})"
+        )
     return f"{chrom}_{start}_{end}_{kid}_{vartype} ({chrom}:{start}-{end})"
 
 
