@@ -1,0 +1,238 @@
+{
+  "description": "Row-by-row golden diff: step5 expected outputs vs v2.0.0 (unfazed 2.0.0) across all 16 frozen cells.",
+  "unfazed_version": "2.0.0",
+  "n_frozen_cells": 16,
+  "n_changed_cells": 5,
+  "all_cells_raw_deterministic_6runs": true,
+  "all_cells_raw_equals_normalized": true,
+  "cells": [
+    {
+      "id": "autophase_snv_vcf_to_bed",
+      "file": "autophase_snv_vcf_to_bed.bed",
+      "format": "bed",
+      "step5_raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+      "v2.0.0_raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+      "raw_equals_normalized": true,
+      "changed": false,
+      "header_added": [],
+      "header_removed": [],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "autophase_snv_vcf_to_bed_multiread",
+      "file": "autophase_snv_vcf_to_bed_multiread.bed",
+      "format": "bed",
+      "step5_raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+      "v2.0.0_raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+      "raw_equals_normalized": true,
+      "changed": false,
+      "header_added": [],
+      "header_removed": [],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "snv_bed_to_bed",
+      "file": "snv_bed_to_bed.bed",
+      "format": "bed",
+      "step5_raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+      "v2.0.0_raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+      "raw_equals_normalized": true,
+      "changed": false,
+      "header_added": [],
+      "header_removed": [],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "snv_bed_to_bed_ambig",
+      "file": "snv_bed_to_bed_ambig.bed",
+      "format": "bed",
+      "step5_raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+      "v2.0.0_raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+      "raw_equals_normalized": true,
+      "changed": false,
+      "header_added": [],
+      "header_removed": [],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "snv_vcf_to_bed",
+      "file": "snv_vcf_to_bed.bed",
+      "format": "bed",
+      "step5_raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+      "v2.0.0_raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+      "raw_equals_normalized": true,
+      "changed": false,
+      "header_added": [],
+      "header_removed": [],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "snv_vcf_to_bed_ambig",
+      "file": "snv_vcf_to_bed_ambig.bed",
+      "format": "bed",
+      "step5_raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+      "v2.0.0_raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+      "raw_equals_normalized": true,
+      "changed": false,
+      "header_added": [],
+      "header_removed": [],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "snv_vcf_to_bed_multiread",
+      "file": "snv_vcf_to_bed_multiread.bed",
+      "format": "bed",
+      "step5_raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+      "v2.0.0_raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+      "raw_equals_normalized": true,
+      "changed": false,
+      "header_added": [],
+      "header_removed": [],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "snv_vcf_to_vcf",
+      "file": "snv_vcf_to_vcf.vcf",
+      "format": "vcf",
+      "step5_raw_sha256": "9f619e4e81a39742a81ad44b388cc7c5f08b86f146b612a225ea4d08f556efdb",
+      "v2.0.0_raw_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+      "raw_equals_normalized": true,
+      "changed": true,
+      "header_added": [
+        "##unfazed=2.0.0. Phase info in pipe-separated GT field order -> 1|0 is paternal, 0|1 is maternal"
+      ],
+      "header_removed": [
+        "##unfazed=1.0.3. Phase info in pipe-separated GT field order -> 1|0 is paternal, 0|1 is maternal"
+      ],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "snv_vcf_to_vcf_ambig",
+      "file": "snv_vcf_to_vcf_ambig.vcf",
+      "format": "vcf",
+      "step5_raw_sha256": "5ee8148c6f8919e78a2e768707526d179d2643679b43ebab5f68f90fa502da8c",
+      "v2.0.0_raw_sha256": "2ac1fa4e6ce9cbb2be8be2f0c0f014636591406d5ce6afbecb5c0cc66ab1bce9",
+      "raw_equals_normalized": true,
+      "changed": true,
+      "header_added": [
+        "##unfazed=2.0.0. Phase info in pipe-separated GT field order -> 1|0 is paternal, 0|1 is maternal"
+      ],
+      "header_removed": [
+        "##unfazed=1.0.3. Phase info in pipe-separated GT field order -> 1|0 is paternal, 0|1 is maternal"
+      ],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "snv_vcf_to_vcf_multiread",
+      "file": "snv_vcf_to_vcf_multiread.vcf",
+      "format": "vcf",
+      "step5_raw_sha256": "9f619e4e81a39742a81ad44b388cc7c5f08b86f146b612a225ea4d08f556efdb",
+      "v2.0.0_raw_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+      "raw_equals_normalized": true,
+      "changed": true,
+      "header_added": [
+        "##unfazed=2.0.0. Phase info in pipe-separated GT field order -> 1|0 is paternal, 0|1 is maternal"
+      ],
+      "header_removed": [
+        "##unfazed=1.0.3. Phase info in pipe-separated GT field order -> 1|0 is paternal, 0|1 is maternal"
+      ],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "sv_bed_to_bed",
+      "file": "sv_bed_to_bed.bed",
+      "format": "bed",
+      "step5_raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+      "v2.0.0_raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+      "raw_equals_normalized": true,
+      "changed": false,
+      "header_added": [],
+      "header_removed": [],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "sv_bed_to_bed_ambig",
+      "file": "sv_bed_to_bed_ambig.bed",
+      "format": "bed",
+      "step5_raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+      "v2.0.0_raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+      "raw_equals_normalized": true,
+      "changed": false,
+      "header_added": [],
+      "header_removed": [],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "sv_vcf_to_bed",
+      "file": "sv_vcf_to_bed.bed",
+      "format": "bed",
+      "step5_raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+      "v2.0.0_raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+      "raw_equals_normalized": true,
+      "changed": false,
+      "header_added": [],
+      "header_removed": [],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "sv_vcf_to_bed_ambig",
+      "file": "sv_vcf_to_bed_ambig.bed",
+      "format": "bed",
+      "step5_raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+      "v2.0.0_raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+      "raw_equals_normalized": true,
+      "changed": false,
+      "header_added": [],
+      "header_removed": [],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "sv_vcf_to_vcf",
+      "file": "sv_vcf_to_vcf.vcf",
+      "format": "vcf",
+      "step5_raw_sha256": "9dd0b4a1bb1e64cf79e6ed40daed0ad3c8eb6cf85fe3a2e9749dac4c7073f485",
+      "v2.0.0_raw_sha256": "bc3f77efa9ef74e36ee510bd1470b4edcf90e721b1260d41cd8cb14822723d6c",
+      "raw_equals_normalized": true,
+      "changed": true,
+      "header_added": [
+        "##unfazed=2.0.0. Phase info in pipe-separated GT field order -> 1|0 is paternal, 0|1 is maternal"
+      ],
+      "header_removed": [
+        "##unfazed=1.0.3. Phase info in pipe-separated GT field order -> 1|0 is paternal, 0|1 is maternal"
+      ],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    },
+    {
+      "id": "sv_vcf_to_vcf_ambig",
+      "file": "sv_vcf_to_vcf_ambig.vcf",
+      "format": "vcf",
+      "step5_raw_sha256": "5c9ad5944447468ac1d89007b9e6bbcb32bb89fb3bd08b5fc3e955f6d372ef86",
+      "v2.0.0_raw_sha256": "b301390e82928c2110d7601f6f402bf3ae7d156952805ffb00cfafeaa71ca734",
+      "raw_equals_normalized": true,
+      "changed": true,
+      "header_added": [
+        "##unfazed=2.0.0. Phase info in pipe-separated GT field order -> 1|0 is paternal, 0|1 is maternal"
+      ],
+      "header_removed": [
+        "##unfazed=1.0.3. Phase info in pipe-separated GT field order -> 1|0 is paternal, 0|1 is maternal"
+      ],
+      "n_row_diffs": 0,
+      "row_diffs": []
+    }
+  ]
+}
