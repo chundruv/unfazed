@@ -6,6 +6,7 @@ import sys
 
 from .__init__ import __version__
 from .unfazed import unfazed
+from .utils import PhasingConfig
 
 
 def pair(arg):
@@ -236,7 +237,8 @@ def main():
             file=sys.stderr,
         )
         sys.exit(parser.print_help())
-    unfazed(args)
+    config = PhasingConfig.from_args(args)
+    unfazed(config)
 
 
 if __name__ == "__main__":
