@@ -357,6 +357,7 @@ def run_read_phasing(
     concordant_upper_lens: Optional[Dict[str, float]] = None,
     worker_pool: Optional[ThreadLocalWorkerPool] = None,
     skip_recorder: Optional[SkipRecorder] = None,
+    vcf_samples: Optional[FrozenSet[str]] = None,
 ):
     cfg = config or PhasingConfig(
         sites=str(vcf),
@@ -409,6 +410,7 @@ def run_read_phasing(
             config=cfg,
             worker_pool=pool,
             skip_recorder=skips,
+            vcf_samples=vcf_samples,
         )
         records = {}
         pending = []
@@ -563,6 +565,7 @@ def phase_snvs(
     concordant_upper_lens: Optional[Dict[str, float]] = None,
     worker_pool: Optional[ThreadLocalWorkerPool] = None,
     skip_recorder: Optional[SkipRecorder] = None,
+    vcf_samples: Optional[FrozenSet[str]] = None,
 ):
     cfg = config or PhasingConfig(
         sites=str(sites),
@@ -606,4 +609,5 @@ def phase_snvs(
         concordant_upper_lens=concordant_upper_lens,
         worker_pool=worker_pool,
         skip_recorder=skip_recorder,
+        vcf_samples=vcf_samples,
     )

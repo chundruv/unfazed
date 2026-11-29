@@ -2,7 +2,7 @@
 from __future__ import print_function
 
 import sys
-from typing import Dict, Optional
+from typing import Dict, FrozenSet, Optional
 
 from . import read_collector
 from .informative_site_finder import SITE_FINDING_SKIP_REASONS, autophaseable, find
@@ -256,6 +256,7 @@ def run_read_phasing(
     concordant_upper_lens: Optional[Dict[str, float]] = None,
     worker_pool: Optional[ThreadLocalWorkerPool] = None,
     skip_recorder: Optional[SkipRecorder] = None,
+    vcf_samples: Optional[FrozenSet[str]] = None,
 ):
     cfg = config or PhasingConfig(
         sites=str(vcf),
@@ -308,6 +309,7 @@ def run_read_phasing(
             config=cfg,
             worker_pool=pool,
             skip_recorder=skips,
+            vcf_samples=vcf_samples,
         )
         records = {}
         pending = []
@@ -514,6 +516,7 @@ def run_cnv_phasing(
     config: Optional[PhasingConfig] = None,
     worker_pool: Optional[ThreadLocalWorkerPool] = None,
     skip_recorder: Optional[SkipRecorder] = None,
+    vcf_samples: Optional[FrozenSet[str]] = None,
 ):
     """
     Specialized phasing for CNVs,
@@ -573,6 +576,7 @@ def run_cnv_phasing(
             config=cnv_cfg,
             worker_pool=pool,
             skip_recorder=skips,
+            vcf_samples=vcf_samples,
         )
         pending = []
         for denovo in dnms_with_informative_sites or []:
@@ -635,6 +639,7 @@ def phase_svs(
     concordant_upper_lens: Optional[Dict[str, float]] = None,
     worker_pool: Optional[ThreadLocalWorkerPool] = None,
     skip_recorder: Optional[SkipRecorder] = None,
+    vcf_samples: Optional[FrozenSet[str]] = None,
 ):
     cfg = config or PhasingConfig(
         sites=str(sites),
@@ -684,6 +689,7 @@ def phase_svs(
             config=cfg,
             worker_pool=pool,
             skip_recorder=skips,
+            vcf_samples=vcf_samples,
         )
         read_records = run_read_phasing(
             dnms,
@@ -708,6 +714,7 @@ def phase_svs(
             concordant_upper_lens=upper_lens,
             worker_pool=pool,
             skip_recorder=skips,
+            vcf_samples=vcf_samples,
         )
         fix_sv_auto = cfg.fix_enabled("fix-sv-autophase")
         for key in cnv_records:

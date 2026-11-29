@@ -555,6 +555,7 @@ def _sweep_informative_sites(
     pool: ThreadLocalWorkerPool,
     skip_recorder: Optional[SkipRecorder] = None,
     use_sample_subset: bool = True,
+    vcf_samples: Optional[FrozenSet[str]] = None,
 ):
     if not dnms:
         return []
@@ -588,8 +589,13 @@ def _sweep_informative_sites(
             dnms[:] = out_dnms
         return out_dnms
 
+    # vcf_samples (kid-grouped chunks): the run-wide sample set, so every chunk
+    # a worker sweeps reuses one sites handle instead of opening one per trio.
+    # Genotypes are always indexed through the handle's own sample_dict.
     samples_arg: Optional[FrozenSet[str]] = (
-        frozenset(needed_samples) if use_sample_subset else None
+        frozenset(needed_samples | set(vcf_samples or ()))
+        if use_sample_subset
+        else None
     )
     # Used only for sample presence and contig resolution. Column indices are
     # resolved per worker handle in _sweep_cluster_batch (this handle may be a
@@ -803,10 +809,12 @@ def find(
     worker_pool: Optional[ThreadLocalWorkerPool] = None,
     skip_recorder: Optional[SkipRecorder] = None,
     use_sample_subset: bool = True,
+    vcf_samples: Optional[FrozenSet[str]] = None,
 ):
     """
     Unified interval-merged site-finding sweep.
     --multiread-proc-min is retained as a no-op for CLI/API compatibility (C1).
+    ``vcf_samples`` widens the sites-handle sample subset (see the sweep).
     """
     cfg = config or _build_site_config(
         vcf_name=vcf_name,
@@ -844,6 +852,7 @@ def find(
             pool=pool,
             skip_recorder=skip_recorder,
             use_sample_subset=use_sample_subset,
+            vcf_samples=vcf_samples,
         )
     finally:
         if owns_pool:

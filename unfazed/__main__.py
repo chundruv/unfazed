@@ -227,6 +227,23 @@ def setup_args():
         default=100,
     )
 
+    parser.add_argument(
+        "--checkpoint-dir",
+        help="directory for per-chunk result shards and manifest.json; a re-run "
+        "with the same inputs and options reuses finished chunks. Nothing is "
+        "written to disk for checkpointing when unset",
+        type=str,
+        default=None,
+    )
+
+    parser.add_argument(
+        "--on-error",
+        help="on an unexpected error while processing a variant: abort the run, "
+        "or skip that variant and record the exception class in the skip summary",
+        choices=["abort", "skip"],
+        default="abort",
+    )
+
     return parser
 
 
