@@ -525,7 +525,12 @@ def compute_concordant_upper_lens(
     worker_pool: ThreadLocalWorkerPool,
     is_autophaseable_fn: Callable,
     concordant_upper_lens: Optional[Dict[str, float]] = None,
+    known: Optional[Dict[str, float]] = None,
 ) -> Dict[str, float]:
+    """One insert-size scan per active BAM (a BAM with a non-autophased DNM).
+
+    ``known`` values (e.g. from a checkpoint manifest) are reused without a scan.
+    """
     if concordant_upper_lens is not None:
         return concordant_upper_lens
     active_bams = {}
@@ -533,19 +538,75 @@ def compute_concordant_upper_lens(
         if d.get("bam") and not is_autophaseable_fn(d, pedigrees, config.build):
             active_bams[d["bam"]] = d.get("cram_ref")
     upper_lens: Dict[str, float] = {}
-    if not active_bams:
+    to_scan = []
+    for bam_path in sorted(active_bams):
+        if known is not None and bam_path in known:
+            upper_lens[bam_path] = known[bam_path]
+        else:
+            to_scan.append(bam_path)
+    if not to_scan:
         return upper_lens
     if config.threads == 1:
         ctx = worker_pool.get_context()
-        for bam_path in sorted(active_bams):
+        for bam_path in to_scan:
             bamfile = ctx.get_alignment(bam_path, active_bams[bam_path])
             upper_lens[bam_path] = estimate_insert_stats(bamfile, config)
     else:
         with WorkerContext() as coord_ctx:
-            for bam_path in sorted(active_bams):
+            for bam_path in to_scan:
                 bamfile = coord_ctx.get_alignment(bam_path, active_bams[bam_path])
                 upper_lens[bam_path] = estimate_insert_stats(bamfile, config)
     return upper_lens
+
+
+class PrecomputedUpperLens(dict):
+    """Concordance thresholds handed to a chunk by the coordinator.
+
+    Chunk workers must never run an insert-size scan, so asking for a BAM the
+    coordinator did not scan raises instead of returning ``None`` (which would
+    make ``collect_reads_*`` scan inside the worker).
+    """
+
+    def get(self, key, default=None):
+        if key not in self:
+            raise KeyError(f"no precomputed concordant_upper_len for {key!r}")
+        return dict.__getitem__(self, key)
+
+    def __reduce__(self):
+        return (PrecomputedUpperLens, (dict(self),))
+
+
+def upper_len_to_json(value) -> Dict[str, object]:
+    """Lossless JSON form of a concordance threshold (all FragmentStats fields)."""
+    if isinstance(value, FragmentStats):
+        return {
+            "kind": "fragment_stats",
+            "value": float(value),
+            "mean": value.mean,
+            "sd": value.sd,
+            "n": value.n,
+            "source": value.source,
+        }
+    if isinstance(value, np.floating):
+        return {"kind": "numpy_float64", "value": float(value)}
+    return {"kind": "float", "value": float(value)}
+
+
+def upper_len_from_json(obj: Dict[str, object]):
+    kind = obj.get("kind")
+    if kind == "fragment_stats":
+        return FragmentStats(
+            float(obj["value"]),
+            mean=float(obj["mean"]),
+            sd=float(obj["sd"]),
+            n=int(obj["n"]),
+            source=str(obj["source"]),
+        )
+    if kind == "numpy_float64":
+        return np.float64(obj["value"])
+    if kind == "float":
+        return float(obj["value"])
+    raise ValueError(f"unknown concordant_upper_len kind {kind!r}")
 
 
 def goodread(read, discordant=False, min_mapq=1, min_base_qual=20, cigar_qc=False):

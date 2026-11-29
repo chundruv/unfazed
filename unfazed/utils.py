@@ -1,8 +1,10 @@
+from collections import OrderedDict
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
 from dataclasses import dataclass, field
 import os
+import pickle
 import sys
 import threading
 from typing import Any, Dict, FrozenSet, Iterable, Iterator, List, Optional, Tuple
@@ -215,6 +217,12 @@ class PhasingConfig:
     bridge_min_mapq: int = 20
     chain_min_support: int = 2
     chain_max_hops: int = 0
+    # Step 7 execution: per-chunk shards are written only with checkpoint_dir.
+    checkpoint_dir: Optional[str] = None
+    on_error: str = "abort"  # "abort" | "skip"
+    # Chunk executor: "auto" applies the measured gate (see unfazed.CHUNK_EXECUTOR_GATE);
+    # "thread" / "process" force one (internal; not a CLI flag).
+    executor: str = "auto"
     fixes: FrozenSwitchMap = field(
         default_factory=lambda: FrozenSwitchMap(defaults=DEFAULT_FIXES)
     )
@@ -230,6 +238,10 @@ class PhasingConfig:
         object.__setattr__(
             self, "evidence_min_ratio", float(self.evidence_min_ratio)
         )
+        if self.on_error not in ("abort", "skip"):
+            raise ValueError(f"on_error must be 'abort' or 'skip', got {self.on_error!r}")
+        if self.executor not in ("auto", "thread", "process"):
+            raise ValueError(f"executor must be auto/thread/process, got {self.executor!r}")
 
         fix_keys = (
             self.fixes.keys()
@@ -300,6 +312,8 @@ class PhasingConfig:
             readlen=int(getattr(args, "readlen", 151)),
             split_error_margin=int(getattr(args, "split_error_margin", 5)),
             max_reads=int(getattr(args, "max_reads", 100)),
+            checkpoint_dir=getattr(args, "checkpoint_dir", None),
+            on_error=getattr(args, "on_error", "abort") or "abort",
         )
 
     def fix_enabled(self, name: str) -> bool:
@@ -345,6 +359,9 @@ class PhasingConfig:
             "bridge_min_mapq": self.bridge_min_mapq,
             "chain_min_support": self.chain_min_support,
             "chain_max_hops": self.chain_max_hops,
+            "checkpoint_dir": self.checkpoint_dir,
+            "on_error": self.on_error,
+            "executor": self.executor,
             "fixes": dict(self.fixes),
             "heuristics": dict(self.heuristics),
         }
@@ -834,15 +851,33 @@ class VariantProcessingError(RuntimeError):
     """Raised when an unexpected exception occurs while processing a DNM variant."""
 
     def __init__(
-        self, variant_key: str, cause: BaseException, stage: str = ""
+        self,
+        variant_key: str,
+        cause: BaseException,
+        stage: str = "",
+        cause_type: Optional[str] = None,
     ) -> None:
         self.variant_key = str(variant_key)
         self.cause = cause
         self.stage = str(stage)
+        # Class name of the original exception; kept explicitly because a cause
+        # that cannot be pickled is replaced when the error crosses processes.
+        self.cause_type = str(cause_type or type(cause).__name__)
         stage_part = f" during {self.stage}" if self.stage else ""
         super().__init__(
             f"Failed{stage_part} on variant {self.variant_key}: "
-            f"{type(cause).__name__}: {cause}"
+            f"{self.cause_type}: {cause}"
+        )
+
+    def __reduce__(self) -> Tuple[Any, Tuple[Any, ...]]:
+        cause: BaseException = self.cause
+        try:
+            pickle.dumps(cause)
+        except Exception:
+            cause = RuntimeError(str(self.cause))
+        return (
+            VariantProcessingError,
+            (self.variant_key, cause, self.stage, self.cause_type),
         )
 
 
@@ -856,11 +891,17 @@ class SkipRecorder:
     reason, and a variant may appear under reasons from different passes.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, keep_events: bool = False) -> None:
         self._lock = threading.Lock()
         self._counts: Dict[str, int] = {}
         self._seen: set = set()
         self._reasons_by_variant: Dict[str, set] = {}
+        # With keep_events, every counted record() call is kept as plain data
+        # (reason, count, variant_key) so a chunk's skips can be returned to the
+        # coordinator (or stored in a shard) and replayed with replay().
+        self.events: Optional[List[Tuple[str, int, Optional[str]]]] = (
+            [] if keep_events else None
+        )
 
     def record(
         self, reason: str, count: int = 1, variant_key: Optional[str] = None
@@ -869,6 +910,7 @@ class SkipRecorder:
             return
         key = str(reason)
         with self._lock:
+            vk: Optional[str] = None
             if variant_key is not None:
                 vk = str(variant_key)
                 if (key, vk) in self._seen:
@@ -877,6 +919,13 @@ class SkipRecorder:
                 self._reasons_by_variant.setdefault(vk, set()).add(key)
                 count = 1
             self._counts[key] = self._counts.get(key, 0) + int(count)
+            if self.events is not None:
+                self.events.append((key, int(count), vk))
+
+    def replay(self, events: Iterable[Any]) -> None:
+        """Record ``(reason, count, variant_key)`` events kept by another recorder."""
+        for reason, count, variant_key in events:
+            self.record(reason, count=int(count), variant_key=variant_key)
 
     def has_any(self, variant_key: str, reasons: Iterable[str]) -> bool:
         """True if ``variant_key`` was already recorded under any of ``reasons``."""
@@ -908,18 +957,72 @@ class SkipRecorder:
             print(msg, file=sys.stderr)
 
 
-class WorkerContext:
-    """Per-worker handle cache keyed strictly by the configured path string."""
+def _close_quietly(handle: Any) -> None:
+    close_fn = getattr(handle, "close", None)
+    if callable(close_fn):
+        try:
+            close_fn()
+        except Exception:
+            pass
 
-    def __init__(self) -> None:
+
+# Upper bound on open BAM/CRAM, VCF/BCF and FASTA handles held by one WorkerContext.
+# Kid-grouped chunks touch one BAM (and one sites handle) at a time, so a small
+# LRU keeps the working set open while bounding descriptors on large cohorts.
+MAX_OPEN_HANDLES = 8
+
+
+class WorkerContext:
+    """Per-worker handle cache keyed strictly by the configured path string.
+
+    At most ``max_handles`` handles (alignments, VCFs and FASTAs together) stay
+    open; opening one more closes the least recently used. Callers re-fetch a
+    handle through the context for each variant, so an evicted handle is simply
+    reopened on its next use.
+    """
+
+    def __init__(self, max_handles: int = MAX_OPEN_HANDLES) -> None:
         self.owner_thread_id: int = threading.get_ident()
         self._closed: bool = False
+        self.max_handles: int = max(1, int(max_handles))
+        self.evictions: int = 0
         self._alignments: Dict[str, Tuple[Any, ContigResolver]] = {}
         self._vcfs: Dict[
             Tuple[str, Optional[FrozenSet[str]]],
             Tuple[Any, Dict[str, int], ContigResolver],
         ] = {}
         self._fastas: Dict[str, Any] = {}
+        # (kind, cache key) in least- to most-recently-used order.
+        self._lru: "OrderedDict[Tuple[str, Any], None]" = OrderedDict()
+
+    @property
+    def open_handle_count(self) -> int:
+        return len(self._alignments) + len(self._vcfs) + len(self._fastas)
+
+    def _store(self, kind: str) -> Dict[Any, Any]:
+        if kind == "bam":
+            return self._alignments
+        if kind == "vcf":
+            return self._vcfs
+        return self._fastas
+
+    def _touch(self, kind: str, key: Any) -> None:
+        """Mark ``key`` most recently used, then close handles over the limit."""
+        lru_key = (kind, key)
+        if lru_key in self._lru:
+            self._lru.move_to_end(lru_key)
+        else:
+            self._lru[lru_key] = None
+        # Entries inserted into the dicts without _touch are counted but never
+        # chosen for eviction; the handle just touched is never evicted.
+        while self.open_handle_count > self.max_handles and len(self._lru) > 1:
+            old_kind, old_key = next(iter(self._lru))
+            del self._lru[(old_kind, old_key)]
+            entry = self._store(old_kind).pop(old_key, None)
+            if entry is None:
+                continue
+            _close_quietly(entry[0] if isinstance(entry, tuple) else entry)
+            self.evictions += 1
 
     def get_fasta(self, fasta_path: str) -> Any:
         """Cached ``pysam.FastaFile`` for ``fasta_path`` (used only by indel-cigar)."""
@@ -929,6 +1032,7 @@ class WorkerContext:
         if handle is None:
             handle = pysam.FastaFile(key)
             self._fastas[key] = handle
+        self._touch("fasta", key)
         return handle
 
     def _check_thread(self) -> None:
@@ -947,6 +1051,7 @@ class WorkerContext:
         key = str(bam_path)
         cached = self._alignments.get(key)
         if cached is not None:
+            self._touch("bam", key)
             return cached
         if key.endswith("cram"):
             handle = pysam.AlignmentFile(key, "rc", reference_filename=cram_ref)
@@ -955,6 +1060,7 @@ class WorkerContext:
         resolver = ContigResolver.from_alignment(handle)
         entry = (handle, resolver)
         self._alignments[key] = entry
+        self._touch("bam", key)
         return entry
 
     def get_alignment(
@@ -980,6 +1086,7 @@ class WorkerContext:
         path_key = str(vcf_path)
         full_cached = self._vcfs.get((path_key, None))
         if full_cached is not None:
+            self._touch("vcf", (path_key, None))
             return full_cached
 
         if samples is None:
@@ -989,15 +1096,17 @@ class WorkerContext:
             resolver = ContigResolver.from_vcf(handle, path=path_key)
             entry = (handle, sample_dict, resolver)
             self._vcfs[(path_key, None)] = entry
+            self._touch("vcf", (path_key, None))
             return entry
 
         req_set = frozenset(str(s) for s in samples)
-        for (cached_path, attempted_set), entry in self._vcfs.items():
+        for (cached_path, attempted_set), entry in list(self._vcfs.items()):
             if (
                 cached_path == path_key
                 and attempted_set is not None
                 and req_set.issubset(attempted_set)
             ):
+                self._touch("vcf", (cached_path, attempted_set))
                 return entry
 
         if req_set:
@@ -1015,6 +1124,7 @@ class WorkerContext:
         resolver = ContigResolver.from_vcf(handle, path=path_key)
         entry = (handle, sample_dict, resolver)
         self._vcfs[(path_key, req_set)] = entry
+        self._touch("vcf", (path_key, req_set))
         return entry
 
     def get_vcf(
@@ -1034,27 +1144,15 @@ class WorkerContext:
     def close(self) -> None:
         self._closed = True
         for handle, _ in self._alignments.values():
-            close_fn = getattr(handle, "close", None)
-            if callable(close_fn):
-                try:
-                    close_fn()
-                except Exception:
-                    pass
+            _close_quietly(handle)
         self._alignments.clear()
         for handle, _, _ in self._vcfs.values():
-            close_fn = getattr(handle, "close", None)
-            if callable(close_fn):
-                try:
-                    close_fn()
-                except Exception:
-                    pass
+            _close_quietly(handle)
         self._vcfs.clear()
         for handle in self._fastas.values():
-            try:
-                handle.close()
-            except Exception:
-                pass
+            _close_quietly(handle)
         self._fastas.clear()
+        self._lru.clear()
 
     def __enter__(self) -> "WorkerContext":
         return self
