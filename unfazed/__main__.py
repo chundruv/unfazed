@@ -220,9 +220,8 @@ def setup_args():
 
     parser.add_argument(
         "--max-reads",
-        help="maximum templates kept per locus (lowest crc32 of the read name); "
-        "only used by the max-reads heuristic, which is off by default, so "
-        "currently has no effect",
+        help="maximum templates kept per locus, chosen by the lowest crc32 of the "
+        "read name; for SVs the cap applies after filtering to supporting reads",
         type=int,
         default=100,
     )

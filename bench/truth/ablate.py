@@ -156,13 +156,16 @@ def run_job(job: Dict) -> None:
     """Phase one DNM file in-process with the given heuristics (subprocess entry point)."""
     sys.path.insert(0, str(REPO_ROOT))
     from unfazed.unfazed import unfazed
-    from unfazed.utils import PhasingConfig
+    from unfazed.utils import ALL_HEURISTICS_OFF, PhasingConfig
 
+    # Every switch is set explicitly: since Step 8 an unlisted switch takes the
+    # shipped default, which would turn the "all off" baseline into the frozen set.
+    heuristics = dict(ALL_HEURISTICS_OFF, **{h: True for h in job["heuristics"]})
     cfg = PhasingConfig(
         dnms=job["dnms"], sites=job["sites"], ped=job["ped"],
         bam_pairs=[(job["kid"], job["bam"])], threads=int(job.get("threads", 1)),
         output_type="vcf", include_ambiguous=True, quiet=True, outfile=job["out"],
-        build="37", heuristics={h: True for h in job["heuristics"]}, **job.get("params", {}),
+        build="37", heuristics=heuristics, **job.get("params", {}),
     )
     unfazed(cfg)
 

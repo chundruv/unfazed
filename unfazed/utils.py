@@ -78,12 +78,17 @@ DEFAULT_FIXES: Dict[str, bool] = {
     "fix-io-gt": True,
 }
 
-# Step 6 read-selection and heuristic switches (all False until Step 8 freeze).
+# Step 6 read-selection and heuristic switches. Step 8 froze the defaults to the
+# switches accepted by the pre-registered tune-only ablation
+# (bench/results/step6_ablation_tune.json: cigar-qc, primary-mate, indel-cigar,
+# max-reads); every other switch stays off. A partial ``heuristics`` mapping
+# passed to PhasingConfig overrides these defaults key by key, so "everything
+# off" must list every switch (see ALL_HEURISTICS_OFF).
 DEFAULT_HEURISTICS: Dict[str, bool] = {
     "fragment-length": False,
-    "cigar-qc": False,
+    "cigar-qc": True,
     "sv-banned-reads": False,
-    "primary-mate": False,
+    "primary-mate": True,
     "sv-pair-model": False,
     "sv-site-windows": False,
     "cnv-kid-quality": False,
@@ -92,10 +97,12 @@ DEFAULT_HEURISTICS: Dict[str, bool] = {
     "overlapping-pairs": False,
     "multisnp-allele-check": False,
     "template-chaining": False,
-    "indel-cigar": False,
-    "max-reads": False,
+    "indel-cigar": True,
+    "max-reads": True,
     "strict-ambig-both": False,
 }
+# Every heuristic switch off: the Step 5 reference behaviour.
+ALL_HEURISTICS_OFF: Dict[str, bool] = {k: False for k in DEFAULT_HEURISTICS}
 
 
 class FrozenSwitchMap(Mapping):

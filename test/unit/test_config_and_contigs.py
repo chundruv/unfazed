@@ -28,6 +28,7 @@ import unfazed.sv_phaser as u_sv
 import unfazed.unfazed as u_unf
 from unfazed.unfazed import summarize_record, unfazed, write_bed_output
 from unfazed.utils import (
+    ALL_HEURISTICS_OFF,
     DEFAULT_FIXES,
     DEFAULT_HEURISTICS,
     ContigResolver,
@@ -50,7 +51,9 @@ def test_phasing_config_frozen_switches_and_cli_parsing():
     assert dict(cfg.fixes) == DEFAULT_FIXES
     assert dict(cfg.heuristics) == DEFAULT_HEURISTICS
     assert all(v is True for v in cfg.fixes.values())
-    assert all(v is False for v in cfg.heuristics.values())
+    # Step 8 shipped defaults: the four switches selected by the tune ablation.
+    assert sorted(k for k, v in cfg.heuristics.items() if v) == [
+        "cigar-qc", "indel-cigar", "max-reads", "primary-mate"]
 
     with pytest.raises(FrozenInstanceError):
         cfg.threads = 8  # type: ignore[misc]
@@ -79,12 +82,14 @@ def test_phasing_config_frozen_switches_and_cli_parsing():
         bam_pairs=[("KID1", "kid1.bam")],
         ab_het="0.25:0.75",
         fixes={"fix-par": False},
-        heuristics={"cigar-qc": True},
+        heuristics={"cigar-qc": False, "template-chaining": True},
     )
     assert cfg2.fix_enabled("fix-par") is False
     assert cfg2.fix_enabled("fix-refalt") is True
-    assert cfg2.heuristic_enabled("cigar-qc") is True
-    assert cfg2.heuristic_enabled("indel-cigar") is False
+    assert cfg2.heuristic_enabled("cigar-qc") is False
+    assert cfg2.heuristic_enabled("template-chaining") is True
+    assert cfg2.heuristic_enabled("indel-cigar") is True  # unlisted: shipped default
+    assert cfg2.heuristic_enabled("fragment-length") is False
     assert cfg2.ab_het == (0.25, 0.75)
     assert cfg2.bam_pairs == (("KID1", "kid1.bam"),)
     assert hash(cfg2) == hash(pickle.loads(pickle.dumps(cfg2)))
@@ -779,6 +784,9 @@ def test_chr_prefix_mismatch_legacy_window_and_invalid_contig(tmp_path):
 
     u_rc._open_standalone_alignment = spy_open
     u_rc.ReadWindowPool.fetch = spy_pool_fetch
+    # Legacy read windows are checked with every heuristic off: the shipped
+    # indel-cigar switch builds its own SNV/MNV window from the normalised
+    # alleles, which replaces the v1.0.3 [pos, pos+1) quirk tested below.
     try:
         # Exact contig '22' -> target [pos-1, pos+1) == (999, 1001), padded by 500 + 2*151 = 802
         u_rc.collect_reads_snv(
@@ -796,7 +804,7 @@ def test_chr_prefix_mismatch_legacy_window_and_invalid_contig(tmp_path):
             20,
             100,
             5,
-            config=PhasingConfig(no_extended=True),
+            config=PhasingConfig(no_extended=True, heuristics=ALL_HEURISTICS_OFF),
         )
         # Mismatched 'chr22' with fix-io-gt=False -> legacy [pos, pos+1) == (1000, 1001)
         u_rc.collect_reads_snv(
@@ -814,7 +822,8 @@ def test_chr_prefix_mismatch_legacy_window_and_invalid_contig(tmp_path):
             20,
             100,
             5,
-            config=PhasingConfig(no_extended=True, fixes={"fix-io-gt": False}),
+            config=PhasingConfig(no_extended=True, fixes={"fix-io-gt": False},
+                                 heuristics=ALL_HEURISTICS_OFF),
         )
         # Mismatched 'chr22' with fix-io-gt=True -> [pos-1, pos+1) == (999, 1001)
         u_rc.collect_reads_snv(
@@ -832,7 +841,8 @@ def test_chr_prefix_mismatch_legacy_window_and_invalid_contig(tmp_path):
             20,
             100,
             5,
-            config=PhasingConfig(no_extended=True, fixes={"fix-io-gt": True}),
+            config=PhasingConfig(no_extended=True, fixes={"fix-io-gt": True},
+                                 heuristics=ALL_HEURISTICS_OFF),
         )
     finally:
         u_rc._open_standalone_alignment = orig_open

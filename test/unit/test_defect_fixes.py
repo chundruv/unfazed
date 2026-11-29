@@ -159,7 +159,7 @@ def test_par_boundaries_grch37_and_grch38_and_spanning_svs():
     }
     cfg_on = PhasingConfig()
     assert all(cfg_on.fix_enabled(k) for k in DEFAULT_FIXES)
-    assert all(not cfg_on.heuristic_enabled(k) for k in DEFAULT_HEURISTICS)
+    assert dict(cfg_on.heuristics) == DEFAULT_HEURISTICS  # PAR logic uses no heuristic switch
 
     for build, chroms in GRC_SPEC_1BASED_CLOSED.items():
         for base_c, info in chroms.items():

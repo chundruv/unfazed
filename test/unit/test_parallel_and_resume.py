@@ -563,7 +563,7 @@ def test_chunk_key_covers_config_inputs_and_dnms(cohort, tmp_path):
                    dict(include_ambiguous=False), dict(output_type="vcf"), dict(evidence_min_ratio=3)):
         assert key(c=dataclasses.replace(cfg, **change)) == k0, change
     # Phasing options, switches, the chunk's DNMs, pedigree and input files do.
-    for change in (dict(min_gt_qual=21), dict(search_dist=4000), dict(heuristics={"cigar-qc": True}),
+    for change in (dict(min_gt_qual=21), dict(search_dist=4000), dict(heuristics={"cigar-qc": False}),
                    dict(fixes={"fix-par": False}), dict(build="38")):
         assert key(c=dataclasses.replace(cfg, **change)) != k0, change
     assert key(d=[dict(dnms[0], start=101, end=102)]) != k0

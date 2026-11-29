@@ -1,7 +1,9 @@
-"""Step 6: read-selection and heuristic switches (all off by default).
+"""Step 6: read-selection and heuristic switches.
 
 Expected values are worked out by hand on synthetic reads and sites, not taken
-from unfazed output.
+from unfazed output. Each switch is tested against the all-off (Step 5)
+baseline: ``_pc`` builds configs in which every switch not listed is off, since
+Step 8 turned four switches on by default (covered in test_release.py).
 """
 
 import copy
@@ -36,6 +38,7 @@ from unfazed.read_collector import (
 from unfazed.site_searcher import match_informative_sites, sites_in_span
 from unfazed.unfazed import summarize_record, unfazed
 from unfazed.utils import (
+    ALL_HEURISTICS_OFF,
     DEFAULT_HEURISTICS,
     PhasingConfig,
     cap_templates,
@@ -82,10 +85,16 @@ def _hdr():
     return pysam.AlignmentHeader.from_dict(HDR)
 
 
+def _pc(**kw):
+    """PhasingConfig on the all-off baseline: switches not listed in ``heuristics`` are off."""
+    kw["heuristics"] = {**ALL_HEURISTICS_OFF, **dict(kw.get("heuristics") or {})}
+    return PhasingConfig(**kw)
+
+
 def _cfg(**kw):
     """Config for collect_reads_* tests: ``config`` overrides the positional
     ``no_extended``, so set it here to test the read model without haplotype grouping."""
-    return PhasingConfig(no_extended=True, **kw)
+    return _pc(no_extended=True, **kw)
 
 
 def _base_seq(n, pos_bases):
@@ -95,17 +104,23 @@ def _base_seq(n, pos_bases):
     return "".join(seq)
 
 
-def test_switches_default_off_and_config_roundtrip():
-    cfg = PhasingConfig()
-    assert all(v is False for v in DEFAULT_HEURISTICS.values())
+def test_all_off_baseline_shipped_defaults_and_config_roundtrip():
+    cfg = _pc()
     assert cfg.enabled_heuristics == ()
-    assert not heuristic_on(None, "cigar-qc")
-    on = PhasingConfig(
+    assert dict(PhasingConfig(heuristics=ALL_HEURISTICS_OFF).heuristics) == ALL_HEURISTICS_OFF
+    # Shipped (Step 8) defaults: exactly the four switches the tune ablation accepted.
+    assert sorted(PhasingConfig().enabled_heuristics) == [
+        "cigar-qc", "indel-cigar", "max-reads", "primary-mate"]
+    # A partial mapping overrides the defaults key by key.
+    assert sorted(PhasingConfig(heuristics={"cigar-qc": False}).enabled_heuristics) == [
+        "indel-cigar", "max-reads", "primary-mate"]
+    assert not heuristic_on(None, "cigar-qc")  # legacy API calls without a config: all off
+    on = _pc(
         heuristics={"template-chaining": True, "max-reads": True},
         bridge_min_mapq=1, chain_min_support=1, chain_max_hops=2,
     )
     assert on.enabled_heuristics == ("max-reads", "template-chaining")
-    again = PhasingConfig(**on.to_dict())
+    again = _pc(**on.to_dict())
     assert again == on
     assert (again.bridge_min_mapq, again.chain_min_support, again.chain_max_hops) == (1, 1, 2)
 
@@ -128,9 +143,9 @@ def test_allele_helpers():
 # ---------------------------------------------------------------- observe_base
 def test_observe_base_quality_margins_mnv_and_consensus():
     h = _hdr()
-    cfg_q = PhasingConfig(heuristics={"site-base-quality": True})
-    cfg_c = PhasingConfig(heuristics={"overlapping-pairs": True})
-    cfg_qc = PhasingConfig(heuristics={"site-base-quality": True, "overlapping-pairs": True})
+    cfg_q = _pc(heuristics={"site-base-quality": True})
+    cfg_c = _pc(heuristics={"overlapping-pairs": True})
+    cfg_qc = _pc(heuristics={"site-base-quality": True, "overlapping-pairs": True})
 
     read = _seg(h, "r", 99, 1000, _base_seq(100, {50: "G", 2: "C", 97: "T"}),
                 quals="I" * 50 + "+" + "I" * 49)  # BQ 10 at qpos 50
@@ -322,7 +337,7 @@ def _sites_vcf(tmp_path, rows, name="s"):
 
 
 def _find(dnms, sites, search_dist, whole_region, heuristics=None):
-    cfg = PhasingConfig(sites=sites, search_dist=search_dist, threads=1,
+    cfg = _pc(sites=sites, search_dist=search_dist, threads=1,
                         heuristics=heuristics or {})
     return u_isf.find(copy.deepcopy(dnms), PED, sites, search_dist, 1, "37", 1000, True,
                       cfg.ab_homref, cfg.ab_homalt, cfg.ab_het, cfg.min_gt_qual, cfg.min_depth,
@@ -352,8 +367,8 @@ def test_sv_site_windows_union_and_del_interior(tmp_path):
 
 
 def test_cnv_kid_quality():
-    cfg = PhasingConfig()
-    q = PhasingConfig(heuristics={"cnv-kid-quality": True})
+    cfg = _pc()
+    q = _pc(heuristics={"cnv-kid-quality": True})
     dele = {"vartype": "DEL"}
     dup = {"vartype": "DUP"}
     # kid HOM_ALT (3) with GQ 10
@@ -404,7 +419,7 @@ def test_bisect_multisnp_allele_check():
     reads = {"alt": [consistent, both_alt], "ref": []}
     legacy = match_informative_sites(reads, sites)
     assert legacy["alt"] == []
-    cfg = PhasingConfig(heuristics={"multisnp-allele-check": True})
+    cfg = _pc(heuristics={"multisnp-allele-check": True})
     got = match_informative_sites(reads, sites, config=cfg)
     assert [m["read"].query_name for m in got["alt"]] == ["c"]
     assert [s["pos"] for s in got["alt"][0]["matches"]] == [1020, 1060]
@@ -455,15 +470,15 @@ def _names(out):
 
 def test_template_chaining_waves_conflicts_het_check_and_mapq():
     t = _chain_templates()
-    cfg = PhasingConfig(heuristics={"template-chaining": True})
+    cfg = _pc(heuristics={"template-chaining": True})
     out = chain_templates({"a1", "a2"}, set(), t, CHAIN_SITES, cfg)
     assert _names(out) == {"alt": ["a1", "a2", "b1", "b2", "c1"], "ref": ["b3", "c2", "r1", "r2"]}
     assert len(out["alt"]) == 10                     # both mates of every template
     # bridge MAPQ: m (MAPQ 5) joins only when the threshold is lowered
-    low = PhasingConfig(heuristics={"template-chaining": True}, bridge_min_mapq=1)
+    low = _pc(heuristics={"template-chaining": True}, bridge_min_mapq=1)
     assert "m" in _names(chain_templates({"a1", "a2"}, set(), t, CHAIN_SITES, low))["alt"]
     # hop limit: wave 2 (via S2) is not reached
-    one_hop = PhasingConfig(heuristics={"template-chaining": True}, chain_max_hops=1)
+    one_hop = _pc(heuristics={"template-chaining": True}, chain_max_hops=1)
     assert _names(chain_templates({"a1", "a2"}, set(), t, CHAIN_SITES, one_hop)) == {
         "alt": ["a1", "a2", "b1", "b2"], "ref": ["b3", "r1", "r2"]
     }
@@ -471,10 +486,10 @@ def test_template_chaining_waves_conflicts_het_check_and_mapq():
 
 def test_template_chaining_min_support_and_sv_seeds():
     t = _chain_templates()
-    cfg = PhasingConfig(heuristics={"template-chaining": True})
+    cfg = _pc(heuristics={"template-chaining": True})
     # One seed gives S1/S4 support 1 < 2: nothing anchors.
     assert _names(chain_templates({"a1"}, set(), t, CHAIN_SITES, cfg)) == {"alt": ["a1"], "ref": []}
-    sup1 = PhasingConfig(heuristics={"template-chaining": True}, chain_min_support=1)
+    sup1 = _pc(heuristics={"template-chaining": True}, chain_min_support=1)
     assert "b1" in _names(chain_templates({"a1"}, set(), t, CHAIN_SITES, sup1))["alt"]
     # SVs need two seed templates.
     assert chain_templates({"a1"}, set(), t, CHAIN_SITES, sup1, is_sv=True) == {"alt": [], "ref": []}
@@ -487,7 +502,7 @@ def test_pileup_het_check_rejects_shared_allele_site():
     # allele): joint polarity alone would anchor it, the pileup check refuses.
     t = {q: _tmpl(h, q, 1050, {50: "G"}, 3000) for q in ("s1", "s2", "s3", "s4")}
     site = [{"pos": 1100, "ref_allele": "A", "alt_allele": "G"}]
-    cfg = PhasingConfig(heuristics={"template-chaining": True})
+    cfg = _pc(heuristics={"template-chaining": True})
     assert _names(chain_templates({"s1", "s2"}, set(), t, site, cfg)) == {"alt": ["s1", "s2"], "ref": []}
 
 
@@ -679,7 +694,7 @@ def test_phase_by_reads_site_base_quality_in_both_phasers():
     good = _seg(h, "good", 99, 1000, _base_seq(100, {50: "G"}))
     lowq = _seg(h, "lowq", 99, 1000, _base_seq(100, {50: "G"}), quals="I" * 50 + "+" + "I" * 49)
     matches = {"alt": [{"read": good, "matches": [site]}, {"read": lowq, "matches": [site]}], "ref": []}
-    cfg = PhasingConfig(heuristics={"site-base-quality": True})
+    cfg = _pc(heuristics={"site-base-quality": True})
     for mod in (u_snv, u_sv):
         legacy = mod.phase_by_reads(matches)
         assert sorted(r.query_name for r, _ in legacy["DAD"]) == ["good", "lowq"]
@@ -702,7 +717,7 @@ def test_connect_reads_observe_fn_checks_finder_quality():
                                   {"alt": [["f", -1]], "ref": []}, fetched, 20, 151, **kw)
 
     assert run()["alt"] == {"f", "n"}     # legacy: finder base used without a BQ check
-    cfg = PhasingConfig(heuristics={"site-base-quality": True})
+    cfg = _pc(heuristics={"site-base-quality": True})
     observed = run(observe_fn=lambda r, m, p: observe_base(r, m, p, 1, cfg), legacy_bq_check=False)
     assert observed["alt"] == {"f"}       # finder's BQ 10 base is unusable
 
@@ -717,7 +732,7 @@ def test_joint_polarity_ratio_rejects_split_site():
         "u1": _tmpl(h, "u1", 1050, {50: "G"}, 3000),
         "u2": _tmpl(h, "u2", 1050, {50: "A"}, 3000),
     }
-    cfg = PhasingConfig(heuristics={"template-chaining": True})
+    cfg = _pc(heuristics={"template-chaining": True})
     # Pileup het check passes (2 A of 5), but polarity is S1=2, S2=1: 2/3 < 0.9.
     assert _names(chain_templates({"a1", "a2", "a3"}, set(), t, site, cfg)) == {
         "alt": ["a1", "a2", "a3"], "ref": []
@@ -748,7 +763,7 @@ def test_informative_site_consensus_for_overlapping_mates():
     agree_r, agree_m = _ov_pair(h, "agree", "G", "G")
     reads = {"alt": [disc_r, disc_m, agree_r, agree_m], "ref": []}
     matches = match_informative_sites(reads, [SITE])   # legacy: one match per segment
-    ov = PhasingConfig(heuristics={"overlapping-pairs": True})
+    ov = _pc(heuristics={"overlapping-pairs": True})
     for mod in (u_snv, u_sv):
         legacy = mod.phase_by_reads(matches)
         assert {r.query_name for r, _ in legacy["DAD"]} == {"disc", "agree"}
@@ -771,10 +786,10 @@ def test_overlapping_pairs_require_fr_at_het_sites_and_dnm(tmp_path):
         seeds = [r for r in bf.fetch("22", 999, 1001) if r.query_name == "seed"]
         seeds.append(bf.mate(seeds[0]))
         legacy = u_rc.group_reads_by_haplotype(bf, region, {"alt": seeds, "ref": []}, het, 0, 500.0,
-                                               config=PhasingConfig())
+                                               config=_pc())
         assert {r.query_name for r in legacy["alt"]} == {"seed"}     # overlapping pairs rejected
         on = u_rc.group_reads_by_haplotype(bf, region, {"alt": seeds, "ref": []}, het, 0, 500.0,
-                                           config=PhasingConfig(heuristics={"overlapping-pairs": True}))
+                                           config=_pc(heuristics={"overlapping-pairs": True}))
         # FR pair joins once (both mates listed once); the tandem FF pair is rejected.
         assert sorted(r.query_name for r in on["alt"]) == ["fr", "fr", "seed", "seed"]
 
@@ -795,7 +810,7 @@ def test_connect_reads_checks_quality_on_the_covering_mate():
     r1 = _seg(h, "n", 99, 1010, _base_seq(100, {40: "G"}))
     r2 = _seg(h, "n", 147, 2000, "A" * 100)
     fetched = {"f": [finder, _seg(h, "f", 147, 3000, "A" * 100)], "n": [r2, r1]}
-    cfg = PhasingConfig(heuristics={"overlapping-pairs": True})
+    cfg = _pc(heuristics={"overlapping-pairs": True})
     grouped = u_rc.connect_reads({"alt": {"f"}, "ref": set()}, {"f": [site]}, {1050: ["f", "n"]},
                                  {"alt": [["f", -1]], "ref": []}, fetched, 20, 151,
                                  observe_fn=lambda r, m, p: observe_base(r, m, p, 1, cfg),
@@ -813,7 +828,7 @@ def test_multisnp_is_template_level_and_drops_unusable_sites():
     h = _hdr()
     s1 = {"pos": 1020, "ref_allele": "A", "alt_allele": "G", "alt_parent": "DAD", "ref_parent": "MOM"}
     s2 = {"pos": 1320, "ref_allele": "A", "alt_allele": "T", "alt_parent": "DAD", "ref_parent": "MOM"}
-    cfg = PhasingConfig(heuristics={"multisnp-allele-check": True})
+    cfg = _pc(heuristics={"multisnp-allele-check": True})
     # R1 shows ALT at s1 (DAD); R2 shows REF at s2 (MOM): the template is on both.
     r1 = _seg(h, "x", 99, 1000, _base_seq(100, {20: "G"}), mpos=1300)
     r2 = _seg(h, "x", 147, 1300, _base_seq(100, {20: "A"}), mpos=1000)
@@ -890,7 +905,7 @@ def test_strict_ambig_both():
         "dad_reads": ["r1", "r2"], "mom_reads": [], "cnv_dad_sites": ["5"], "cnv_mom_sites": ["6"],
         "cnv_evidence_type": "ALLELE-BALANCE",
     }
-    strict = PhasingConfig(heuristics={"strict-ambig-both": True})
+    strict = _pc(heuristics={"strict-ambig-both": True})
     assert summarize_record(rec, True, False, 10)["evidence_types"] == ["READBACKED"]
     assert summarize_record(rec, True, False, 10, config=strict)["evidence_types"] == ["AMBIGUOUS_BOTH"]
     assert summarize_record(rec, False, False, 10, config=strict) is None
@@ -934,13 +949,13 @@ def test_fragment_length_estimator_and_insert_metric(tmp_path):
         assert stats.n == len(kept) == 99
         assert stats.mean == pytest.approx(kept.mean())
         assert float(stats) == pytest.approx(kept.mean() + 3 * kept.std())
-        legacy = estimate_insert_stats(bf, PhasingConfig(insert_size_max_sample=1000))
+        legacy = estimate_insert_stats(bf, _pc(insert_size_max_sample=1000))
         assert not isinstance(legacy, FragmentStats)   # legacy value, unchanged
-        pm = estimate_insert_stats(bf, PhasingConfig(insert_size_max_sample=1000,
+        pm = estimate_insert_stats(bf, _pc(insert_size_max_sample=1000,
                                                      heuristics={"sv-pair-model": True}))
         assert isinstance(pm, FragmentStats) and float(pm) == legacy
         assert pm.mean == pytest.approx(kept.mean())
-        fl = estimate_insert_stats(bf, PhasingConfig(insert_size_max_sample=1600,
+        fl = estimate_insert_stats(bf, _pc(insert_size_max_sample=1600,
                                                      heuristics={"fragment-length": True}))
         assert float(fl) == pytest.approx(float(stats))
     empty = _pairs_bam(tmp_path / "e", []) if (tmp_path / "e").mkdir() is None else None
@@ -950,7 +965,7 @@ def test_fragment_length_estimator_and_insert_metric(tmp_path):
     h = _hdr()
     r = _seg(h, "r", 99, 1000, "A" * 100, tlen=-250)
     assert insert_metric(r, 151, None) == abs(-250 - 302)
-    assert insert_metric(r, 151, PhasingConfig(heuristics={"fragment-length": True})) == 250
+    assert insert_metric(r, 151, _pc(heuristics={"fragment-length": True})) == 250
 
 
 def test_insert_scan_once_per_bam_under_every_read_selection_combo(tmp_path, monkeypatch):
@@ -974,7 +989,7 @@ def test_insert_scan_once_per_bam_under_every_read_selection_combo(tmp_path, mon
                  {"fragment-length": True, "sv-pair-model": True}):
         for threads in (1, 2):
             calls.update(legacy=0, streams=0)
-            cfg = PhasingConfig(threads=threads, heuristics=heur, insert_size_max_sample=1000)
+            cfg = _pc(threads=threads, heuristics=heur, insert_size_max_sample=1000)
             with u_rc.ThreadLocalWorkerPool() as pool:
                 u_rc.compute_concordant_upper_lens(dnms, {}, cfg, pool, lambda d, p, b: False)
             assert calls["legacy"] + calls["streams"] == 1, (heur, threads, calls)
@@ -1053,8 +1068,8 @@ def test_committed_tune_ablation_artifact():
     ]:
         assert all(counts[s]["n_missing"] == 0 for s in counts)
     assert data["selected_a2_vs_step5"]["passed"] is True
-    # Defaults are unchanged in Step 6; Step 8 freezes the selection.
-    assert all(v is False for v in DEFAULT_HEURISTICS.values())
+    # Step 8 froze the shipped defaults to exactly this selection.
+    assert sorted(k for k, v in DEFAULT_HEURISTICS.items() if v) == data["selected_switches"]
 
 
 # ------------------------------------------------------------- whole-run checks
@@ -1071,7 +1086,7 @@ def test_all_switches_on_runs_and_is_deterministic_across_threads(tmp_path):
     hashes = set()
     for threads in (1, 2, 4):
         out = tmp_path / f"all_on_t{threads}.bed"
-        unfazed(PhasingConfig(
+        unfazed(_pc(
             dnms=str(bed), sites=str(REPO_ROOT / "test/data/trio_snvs_chr22.vcf.gz"),
             ped=str(REPO_ROOT / "test/data/trio.ped"),
             bam_pairs=[("NA12878", str(REPO_ROOT / "test/data/NA12878.bam"))],
