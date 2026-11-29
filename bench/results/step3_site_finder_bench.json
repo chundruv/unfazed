@@ -1,0 +1,100 @@
+{
+  "version": "1.0.3",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "cpu_count": 10,
+  "cyvcf2_samples_subset_timings": {
+    "repeats_per_measurement": 3,
+    "metric": "median_wall_sec_at_t1",
+    "outputs_identical": true,
+    "snv_1230_bcf_600_full": {
+      "n_dnms": 1230,
+      "n_trio_samples": 45,
+      "n_total_samples": 600,
+      "all_600_sec": 1.2715,
+      "all_600_runs_sec": [
+        1.2568,
+        1.2715,
+        1.2892
+      ],
+      "subset_45_sec": 1.0373,
+      "subset_45_runs_sec": [
+        1.0293,
+        1.0373,
+        1.0413
+      ],
+      "speedup_ratio": 1.226
+    },
+    "snv_82_bcf_600_full": {
+      "n_dnms": 82,
+      "n_trio_samples": 3,
+      "n_total_samples": 600,
+      "all_600_sec": 0.2125,
+      "all_600_runs_sec": [
+        0.2125,
+        0.2125,
+        0.2147
+      ],
+      "subset_3_sec": 0.1421,
+      "subset_3_runs_sec": [
+        0.1421,
+        0.1421,
+        0.1421
+      ],
+      "speedup_ratio": 1.495
+    },
+    "snv_1230_vcf_gz_600_islands": {
+      "n_dnms": 1230,
+      "n_trio_samples": 45,
+      "n_total_samples": 600,
+      "all_600_sec": 6.4806,
+      "all_600_runs_sec": [
+        6.4747,
+        6.4806,
+        6.4843
+      ],
+      "subset_45_sec": 2.9099,
+      "subset_45_runs_sec": [
+        2.9,
+        2.9099,
+        2.9276
+      ],
+      "speedup_ratio": 2.227
+    },
+    "snv_82_vcf_gz_600_islands": {
+      "n_dnms": 82,
+      "n_trio_samples": 3,
+      "n_total_samples": 600,
+      "all_600_sec": 1.556,
+      "all_600_runs_sec": [
+        1.5556,
+        1.556,
+        1.5575
+      ],
+      "subset_3_sec": 0.5984,
+      "subset_3_runs_sec": [
+        0.5982,
+        0.5984,
+        0.5986
+      ],
+      "speedup_ratio": 2.6
+    }
+  },
+  "sv_1020_cohort": {
+    "n_kids": 20,
+    "n_total_svs": 1020,
+    "v1_0_3_baseline_t1_exit_code": 1,
+    "v1_0_3_baseline_error": "KeyError: 17779108 in get_close_vars",
+    "t1_vs_t2_no_extended": {
+      "t1_wall_sec": 490.9364,
+      "t2_wall_sec": 266.8056,
+      "raw_sha256": "1e164350e42d7a5433680e77cedc65123004830a750832a633ff976b24c87dfe",
+      "t1_equals_t2_raw_sha256": true
+    },
+    "t1_full_default": {
+      "exit_code": 0,
+      "wall_sec": 1387.9058,
+      "phased_bed_rows": 540,
+      "raw_sha256": "6f8bdebcaf9ff21054fd2c2427c887b23e8eea8a1aa17706696b703b41c3d96c"
+    }
+  }
+}
