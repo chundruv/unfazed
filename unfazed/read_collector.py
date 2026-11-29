@@ -8,19 +8,28 @@ import numpy as np
 import pysam
 
 from .site_searcher import binary_search
+from .site_searcher import sites_in_span
 from .utils import (
     CIGAR_MAP,
     DEFAULT_FIXES,
+    MAX_READS_POINT_CEILING,
+    MAX_READS_SV_CEILING,
     ContigResolver,
     PhasingConfig,
     ThreadLocalWorkerPool,
     WorkerContext,
+    cap_templates,
     cigar_slice_has_indel,
     clamp_bam_interval,
     count_edge_cigar_matches,
     count_unaligned_query_bases,
+    heuristic_on,
+    minimal_period,
+    normalize_alleles,
     query_pos_length,
+    observe_base,
     ref_to_query_pos,
+    rotate_left,
     sv_clipped_at_breakpoint,
 )
 
@@ -211,8 +220,11 @@ class ReadWindowPool:
                     return w_end
         return None
 
-    def mate(self, read: Any) -> Any:
+    def mate(self, read: Any, primary_only: bool = False) -> Any:
         """Return ``bamfile.mate(read)`` from pooled windows when ``mpos`` is covered.
+
+        ``primary_only`` (primary-mate heuristic) skips secondary/supplementary
+        records, in the pooled lookup and in both ``bamfile.mate`` fallbacks.
 
         Note on pysam 0.22.1 ``AlignmentFile.mate`` semantics: ``libcalignmentfile.pyx``
         calls ``self.fetch(mpos, mpos + 1, tid=mtid)``, which binds positional
@@ -231,6 +243,8 @@ class ReadWindowPool:
         w_end = self._covering_window_end(mtid, mpos)
         if w_end is None:
             self.fallback_mate_calls += 1
+            if primary_only:
+                return primary_mate(self.bamfile, read)
             return self.bamfile.mate(read)
 
         opp_mask = (flag ^ 0xC0) & 0xC0
@@ -264,6 +278,8 @@ class ReadWindowPool:
             if c_start >= w_end:
                 has_beyond_window = True
                 break
+            if primary_only and (cand.flag & 0x900):
+                continue
             c_end = self._record_end(cand)
             if c_end > query_start:
                 return cand
@@ -272,13 +288,188 @@ class ReadWindowPool:
             self.contig_len is None or w_end < self.contig_len
         ):
             self.fallback_mate_calls += 1
+            if primary_only:
+                return primary_mate(self.bamfile, read)
             return self.bamfile.mate(read)
 
         raise ValueError("mate not found")
 
 
+def primary_mate(bamfile: Any, read: Any) -> Any:
+    """Primary-only mate lookup: the first non-secondary, non-supplementary record
+    with the same name and the opposite READ1/READ2 bit overlapping the mate position.
+
+    Raises ``ValueError`` like ``AlignmentFile.mate`` when there is none.
+    """
+    flag = read.flag
+    if (flag & 0x1) == 0:
+        raise ValueError(f"read {read.query_name}: is unpaired")
+    if (flag & 0x8) != 0:
+        raise ValueError(f"mate {read.query_name}: is unmapped")
+    opp_mask = (flag ^ 0xC0) & 0xC0
+    if opp_mask == 0:
+        raise ValueError("mate not found")
+    mtid = read.next_reference_id
+    mpos = read.next_reference_start
+    contig = bamfile.get_reference_name(mtid)
+    qname = read.query_name
+    for cand in bamfile.fetch(contig, mpos, mpos + 1):
+        if cand.query_name != qname or (cand.flag & 0x900):
+            continue
+        if cand.flag & opp_mask:
+            return cand
+    raise ValueError("mate not found")
+
+
+class FragmentStats(float):
+    """Concordance threshold (the float value) plus fragment-length mean and SD.
+
+    A ``float`` subclass, so code that compares or adds ``concordant_upper_len``
+    keeps working; the sv-pair-model reads ``mean``/``sd`` from it.
+    """
+
+    def __new__(cls, threshold, mean=0.0, sd=0.0, n=0, source="legacy"):
+        obj = float.__new__(cls, threshold)
+        obj.mean = float(mean)
+        obj.sd = float(sd)
+        obj.n = int(n)
+        obj.source = str(source)
+        return obj
+
+    def __reduce__(self):
+        return (FragmentStats, (float(self), self.mean, self.sd, self.n, self.source))
+
+
+def _is_clean_pair_record(read) -> bool:
+    """Proper, primary, non-duplicate, mapped pair record (one per template: tlen > 0)."""
+    return not (
+        read.is_unmapped
+        or read.mate_is_unmapped
+        or not read.is_proper_pair
+        or read.is_secondary
+        or read.is_supplementary
+        or read.is_duplicate
+        or read.is_qcfail
+        or read.template_length <= 0
+    )
+
+
+def _fragment_stats_from(frags, stdevs, threshold=None, source="fragment_length"):
+    arr = np.array(frags, dtype=float)
+    cut = np.percentile(arr, 99.5)
+    kept = arr[arr <= cut]
+    mean = float(kept.mean())
+    sd = float(kept.std())
+    thr = mean + stdevs * sd if threshold is None else float(threshold)
+    return FragmentStats(thr, mean=mean, sd=sd, n=int(kept.size), source=source)
+
+
+def _mapped_contigs(bamfile) -> List[Tuple[str, int]]:
+    lengths = dict(zip(bamfile.references, bamfile.lengths))
+    try:
+        mapped = [
+            s.contig for s in bamfile.get_index_statistics() if int(s.mapped) > 0
+        ]
+    except Exception:
+        mapped = []
+    if mapped:
+        return [(c, int(lengths[c])) for c in mapped if c in lengths]
+    return [(c, int(lengths[c])) for c in bamfile.references]
+
+
+def estimate_fragment_stats(
+    bamfile, insert_size_max_sample, stdevs, search_dist, n_streams=16
+) -> FragmentStats:
+    """fragment-length heuristic: |template_length| of clean pairs from 16 open-ended streams.
+
+    Stream starts are spread evenly over the contigs that have mapped reads
+    (index statistics), so a region-sliced or single-contig BAM is sampled where
+    its reads are. Each stream reads forward to the contig end until it has its
+    share of new templates. Values above the 99.5th percentile are trimmed;
+    threshold = mean + ``stdevs`` * SD. With no clean pairs, ``search_dist``.
+    """
+    contigs = _mapped_contigs(bamfile)
+    total = sum(length for _, length in contigs)
+    per_stream = max(1, -(-int(insert_size_max_sample) // n_streams))
+    frags: List[int] = []
+    seen = set()
+    if total > 0:
+        for k in range(n_streams):
+            offset = (k * total) // n_streams
+            acc = 0
+            contig, pos = contigs[-1][0], 0
+            for c, length in contigs:
+                if offset < acc + length:
+                    contig, pos = c, offset - acc
+                    break
+                acc += length
+            got = 0
+            scanned = 0
+            for read in bamfile.fetch(contig, pos):
+                scanned += 1
+                if scanned > 4 * per_stream:
+                    break
+                if not _is_clean_pair_record(read):
+                    continue
+                qn = read.query_name
+                if qn in seen:
+                    continue
+                seen.add(qn)
+                frags.append(abs(read.template_length))
+                got += 1
+                if got >= per_stream:
+                    break
+    if not frags:
+        return FragmentStats(
+            float(search_dist), mean=float(search_dist), sd=0.0, n=0,
+            source="fallback_search_dist",
+        )
+    return _fragment_stats_from(frags, stdevs)
+
+
+def estimate_insert_stats(bamfile, config: Optional[PhasingConfig], readlen=None):
+    """The single insert-size scan for one BAM, honouring the read-selection switches.
+
+    - fragment-length on: ``estimate_fragment_stats`` (16 streams).
+    - else sv-pair-model on: the legacy file-order scan, which also collects
+      clean-pair fragment lengths in the same pass, so the legacy threshold is
+      kept and the pair model still gets a mean and SD.
+    - else: the legacy ``estimate_concordant_insert_len`` float, unchanged.
+    """
+    cfg = config if config is not None else PhasingConfig()
+    rl = cfg.readlen if readlen is None else readlen
+    if heuristic_on(config, "fragment-length"):
+        return estimate_fragment_stats(
+            bamfile, cfg.insert_size_max_sample, cfg.stdevs, cfg.search_dist
+        )
+    if heuristic_on(config, "sv-pair-model"):
+        frags: List[int] = []
+        legacy = estimate_concordant_insert_len(
+            bamfile, cfg.insert_size_max_sample, cfg.stdevs, readlen=rl,
+            fragment_sink=frags,
+        )
+        if not frags:
+            return FragmentStats(legacy, mean=float(legacy), sd=0.0, n=0, source="legacy_no_pairs")
+        return _fragment_stats_from(
+            frags, cfg.stdevs, threshold=legacy, source="legacy_threshold_file_order_fragments"
+        )
+    return estimate_concordant_insert_len(
+        bamfile, cfg.insert_size_max_sample, cfg.stdevs, readlen=rl
+    )
+
+
+def insert_metric(read, readlen, config: Optional[PhasingConfig]) -> int:
+    """Per-read insert measure compared against the concordance threshold.
+
+    Legacy ``abs(tlen - 2*readlen)`` (strand-asymmetric); ``|tlen|`` under fragment-length.
+    """
+    if heuristic_on(config, "fragment-length"):
+        return abs(read.tlen)
+    return abs(read.tlen - (readlen * 2))
+
+
 def estimate_concordant_insert_len(
-    bamfile, insert_size_max_sample, stdevs, readlen=151
+    bamfile, insert_size_max_sample, stdevs, readlen=151, fragment_sink=None
 ):
     is_cram = bool(getattr(bamfile, "is_cram", False))
     if not is_cram:
@@ -293,12 +484,16 @@ def estimate_concordant_insert_len(
     for i, read in enumerate(bamfile):
         insert = abs(read.tlen - (readlen * 2))
         insert_sizes.append(insert)
+        if fragment_sink is not None and _is_clean_pair_record(read):
+            fragment_sink.append(abs(read.template_length))
         if i >= insert_size_max_sample:
             break
     if not insert_sizes and is_cram and callable(getattr(bamfile, "fetch", None)):
         for i, read in enumerate(bamfile.fetch()):
             insert = abs(read.tlen - (readlen * 2))
             insert_sizes.append(insert)
+            if fragment_sink is not None and _is_clean_pair_record(read):
+                fragment_sink.append(abs(read.template_length))
             if i >= insert_size_max_sample:
                 break
     if not insert_sizes:
@@ -334,26 +529,19 @@ def compute_concordant_upper_lens(
         ctx = worker_pool.get_context()
         for bam_path in sorted(active_bams):
             bamfile = ctx.get_alignment(bam_path, active_bams[bam_path])
-            upper_lens[bam_path] = estimate_concordant_insert_len(
-                bamfile,
-                config.insert_size_max_sample,
-                config.stdevs,
-                readlen=config.readlen,
-            )
+            upper_lens[bam_path] = estimate_insert_stats(bamfile, config)
     else:
         with WorkerContext() as coord_ctx:
             for bam_path in sorted(active_bams):
                 bamfile = coord_ctx.get_alignment(bam_path, active_bams[bam_path])
-                upper_lens[bam_path] = estimate_concordant_insert_len(
-                    bamfile,
-                    config.insert_size_max_sample,
-                    config.stdevs,
-                    readlen=config.readlen,
-                )
+                upper_lens[bam_path] = estimate_insert_stats(bamfile, config)
     return upper_lens
 
 
-def goodread(read, discordant=False, min_mapq=1, min_base_qual=20):
+def goodread(read, discordant=False, min_mapq=1, min_base_qual=20, cigar_qc=False):
+    """Legacy read filter. ``cigar_qc`` (heuristic) counts CIGAR operations other
+    than M/= per tuple; the legacy line ``CIGAR_MAP[op not in [...]]`` is always
+    truthy, so it counts every operation."""
     if not read:
         return False
     if (
@@ -373,9 +561,14 @@ def goodread(read, discordant=False, min_mapq=1, min_base_qual=20):
             if qual < min_base_qual:
                 low_quals += 1
         mismatches = 0
-        for operation in read.cigartuples:
-            if CIGAR_MAP[operation[0] not in ["=", "M"]]:
-                mismatches += 1
+        if cigar_qc:
+            for op, _ in read.cigartuples:
+                if op != 0 and op != 7:
+                    mismatches += 1
+        else:
+            for operation in read.cigartuples:
+                if CIGAR_MAP[operation[0] not in ["=", "M"]]:
+                    mismatches += 1
         if low_quals > 10 or mismatches > 10:
             return False
     return True
@@ -406,7 +599,15 @@ def connect_reads(
     fetched_reads,
     min_base_qual=20,
     readlen=151,
+    observe_fn=None,
+    legacy_bq_check=True,
 ):
+    """Legacy recursive haplotype extension.
+
+    ``observe_fn(read, mate, pos)`` (site-base-quality / overlapping-pairs)
+    replaces ``get_allele_at`` for both the finder and the new read; the legacy
+    read-only base-quality check is kept unless ``legacy_bq_check`` is False.
+    """
     reads_to_add = {"ref": [], "alt": []}
     for haplotype in new_reads:
         other_haplotype = "ref" if haplotype == "alt" else "alt"
@@ -420,13 +621,20 @@ def connect_reads(
                 # reads from the breakpoints of dnmsv have -1 as pos
                 if site["pos"] == found_pos:
                     continue
-                finder_allele = get_allele_at(
-                    fetched_reads[readname][0],
-                    fetched_reads[readname][1],
-                    site["pos"],
-                    1,
-                    readlen=readlen,
-                )
+                if observe_fn is not None:
+                    finder_allele = observe_fn(
+                        fetched_reads[readname][0],
+                        fetched_reads[readname][1],
+                        site["pos"],
+                    )
+                else:
+                    finder_allele = get_allele_at(
+                        fetched_reads[readname][0],
+                        fetched_reads[readname][1],
+                        site["pos"],
+                        1,
+                        readlen=readlen,
+                    )
                 non_finder_allele = None
                 if finder_allele:
                     if finder_allele == site["ref_allele"]:
@@ -444,16 +652,20 @@ def connect_reads(
                         # we need to assign this read to a haplotype
                         # either the same hp as the de novo or not
                         read, mate = fetched_reads[site_readname]
-                        new_read_allele = get_allele_at(
-                            read, mate, site["pos"], 1, readlen=readlen
-                        )
+                        if observe_fn is not None:
+                            new_read_allele = observe_fn(read, mate, site["pos"])
+                        else:
+                            new_read_allele = get_allele_at(
+                                read, mate, site["pos"], 1, readlen=readlen
+                            )
                         if not new_read_allele:
                             continue
-                        read_site_pos = ref_to_query_pos(read, site["pos"])
-                        if read_site_pos is None:
-                            continue
-                        if read.query_qualities[read_site_pos] < min_base_qual:
-                            continue
+                        if legacy_bq_check:
+                            read_site_pos = ref_to_query_pos(read, site["pos"])
+                            if read_site_pos is None:
+                                continue
+                            if read.query_qualities[read_site_pos] < min_base_qual:
+                                continue
                         if not new_read_allele:
                             continue
 
@@ -475,6 +687,8 @@ def connect_reads(
             fetched_reads,
             min_base_qual=min_base_qual,
             readlen=readlen,
+            observe_fn=observe_fn,
+            legacy_bq_check=legacy_bq_check,
         )
 
     return grouped_readsets
@@ -494,6 +708,7 @@ def group_reads_by_haplotype(
     contig_resolver: Optional[ContigResolver] = None,
     window_pool: Optional[ReadWindowPool] = None,
     config: Optional[PhasingConfig] = None,
+    is_sv: bool = False,
 ):
     """
     using the heterozygous sites to group the reads into those which come from the same
@@ -504,13 +719,29 @@ def group_reads_by_haplotype(
         if config is not None
         else DEFAULT_FIXES["fix-io-gt"]
     )
+    cigar_qc = heuristic_on(config, "cigar-qc")
+    primary_only = heuristic_on(config, "primary-mate")
+    keep_overlapping = heuristic_on(config, "overlapping-pairs")
+    max_reads_on = heuristic_on(config, "max-reads")
+    multisnp = heuristic_on(config, "multisnp-allele-check")
+    chaining = heuristic_on(config, "template-chaining")
+    use_observe = heuristic_on(config, "site-base-quality") or keep_overlapping
+    max_templates = config.max_reads if config is not None else 100
+
     resolver = contig_resolver or ContigResolver.from_alignment(bamfile)
     resolved_chrom = resolver.resolve(region["chrom"])
     if het_sites and resolved_chrom is None:
         raise ValueError(f"invalid contig `{region['chrom']}`")
 
     fetch_fn = window_pool.fetch if window_pool is not None else bamfile.fetch
-    mate_fn = window_pool.mate if window_pool is not None else bamfile.mate
+    if not primary_only:
+        mate_fn = window_pool.mate if window_pool is not None else bamfile.mate
+    elif window_pool is not None:
+        def mate_fn(r):
+            return window_pool.mate(r, primary_only=True)
+    else:
+        def mate_fn(r):
+            return primary_mate(bamfile, r)
 
     fetched_reads = {}
     read_sites = {}
@@ -519,21 +750,24 @@ def group_reads_by_haplotype(
     for het_site in het_sites:
         f_start, f_end = clamp_bam_interval(het_site["pos"], het_site["pos"] + 1)
         bam_iter = fetch_fn(resolved_chrom, f_start, f_end)
+        accepted = []
 
         for i, read in enumerate(bam_iter):
+            if max_reads_on and i >= MAX_READS_POINT_CEILING:
+                break
             if i > extended_rb_read_goal:
                 continue
-            insert_size = abs(read.tlen - (readlen * 2))
+            insert_size = insert_metric(read, readlen, config)
             # if it's a high-quality concordant read we might use it
             if goodread(
-                read, min_mapq=min_mapq, min_base_qual=min_base_qual
+                read, min_mapq=min_mapq, min_base_qual=min_base_qual, cigar_qc=cigar_qc
             ) and (insert_size <= concordant_upper_len):
                 try:
                     mate = mate_fn(read)
                 except ValueError:
                     continue
                 if goodread(
-                    mate, min_mapq=min_mapq, min_base_qual=min_base_qual
+                    mate, min_mapq=min_mapq, min_base_qual=min_base_qual, cigar_qc=cigar_qc
                 ):
                     mismatch_count = 0
                     for op, _ in read.cigartuples:
@@ -549,19 +783,46 @@ def group_reads_by_haplotype(
 
                     read_coords = [read.reference_start, read.reference_end]
                     mate_coords = [mate.reference_start, mate.reference_end]
-                    if (
+                    if not keep_overlapping and (
                         mate_coords[0] <= read_coords[0] <= mate_coords[1]
                         or mate_coords[0] <= read_coords[1] <= mate_coords[1]
                     ):
                         continue
-                    if read.query_name not in read_sites:
-                        read_sites[read.query_name] = []
-                    if het_site["pos"] not in site_reads:
-                        site_reads[het_site["pos"]] = []
+                    accepted.append((read, mate))
 
-                    read_sites[read.query_name].append(het_site)
-                    site_reads[het_site["pos"]].append(read.query_name)
-                    fetched_reads[read.query_name] = [read, mate]
+        if max_reads_on and accepted:
+            kept = cap_templates((r.query_name for r, _ in accepted), max_templates)
+            accepted = [(r, m) for r, m in accepted if r.query_name in kept]
+        for read, mate in accepted:
+            if read.query_name not in read_sites:
+                read_sites[read.query_name] = []
+            if het_site["pos"] not in site_reads:
+                site_reads[het_site["pos"]] = []
+
+            read_sites[read.query_name].append(het_site)
+            site_reads[het_site["pos"]].append(read.query_name)
+            fetched_reads[read.query_name] = [read, mate]
+
+    if chaining:
+        seed_alt, seed_ref = set(), set()
+        for refalt, seeds in (("ref", seed_ref), ("alt", seed_alt)):
+            for read in grouped_reads[refalt]:
+                qn = read.query_name
+                seeds.add(qn)
+                if qn in fetched_reads and fetched_reads[qn][1] is not None:
+                    continue
+                try:
+                    fetched_reads[qn] = [read, mate_fn(read)]
+                except ValueError:
+                    continue
+        return chain_templates(
+            seed_alt,
+            seed_ref,
+            {q: tuple(v) for q, v in fetched_reads.items()},
+            het_sites,
+            config,
+            is_sv=is_sv,
+        )
 
     grouped_readsets = {"ref": set(), "alt": set()}
     new_reads = {"alt": [], "ref": []}
@@ -575,9 +836,14 @@ def group_reads_by_haplotype(
             try:
                 mate = mate_fn(read)
                 fetched_reads[read.query_name] = [read, mate]
-                match_sites = binary_search(
-                    read.reference_start, read.reference_end, het_sites
-                )
+                if multisnp:
+                    match_sites = sites_in_span(
+                        read.reference_start, read.reference_end, het_sites
+                    )
+                else:
+                    match_sites = binary_search(
+                        read.reference_start, read.reference_end, het_sites
+                    )
                 if len(match_sites) <= 0:
                     continue
                 if read.query_name not in read_sites:
@@ -598,6 +864,11 @@ def group_reads_by_haplotype(
             except ValueError:
                 continue
 
+    observe_fn = None
+    if use_observe:
+        def observe_fn(r, m, p):
+            return observe_base(r, m, p, 1, config)
+
     connected_reads = connect_reads(
         grouped_readsets,
         read_sites,
@@ -606,6 +877,8 @@ def group_reads_by_haplotype(
         fetched_reads,
         min_base_qual=min_base_qual,
         readlen=readlen,
+        observe_fn=observe_fn,
+        legacy_bq_check=not heuristic_on(config, "site-base-quality"),
     )
     extended_grouped_reads = {"ref": [], "alt": []}
     for haplotype in ("ref", "alt"):
@@ -672,6 +945,278 @@ def snv_match_alleles(informative_reads, read, mate, ref, alt, position, readlen
             informative_reads["ref"].append(read)
             if mate:
                 informative_reads["ref"].append(mate)
+
+
+def _segment_sites(seg, sites, positions):
+    if seg is None or seg.reference_end is None:
+        return []
+    return sites_in_span(seg.reference_start, seg.reference_end, sites, positions)
+
+
+def chain_templates(
+    seed_alt,
+    seed_ref,
+    templates,
+    het_sites,
+    config: Optional[PhasingConfig],
+    is_sv: bool = False,
+):
+    """template-chaining: extend DNM haplotypes over a template<->het-site graph.
+
+    ``templates`` maps qname -> (read, mate). Seeds are DNM-alt templates (and
+    DNM-ref templates for SNVs). Synchronous breadth-first waves:
+
+    - Pileup het check: a site may anchor only if, over all templates covering
+      it, both alleles occur with minor-allele fraction >= 0.2.
+    - Joint polarity: with X = the site's alt allele and Y = its ref allele,
+      S1 = #(alt-haplotype templates showing X) + #(ref-haplotype showing Y) and
+      S2 = #(alt-haplotype showing Y) + #(ref-haplotype showing X). The site
+      anchors if max(S1, S2) >= ``chain_min_support`` and max/(S1+S2) >= 0.9.
+    - Unassigned templates covering an anchored site are proposed for the
+      haplotype their allele implies. Proposals use only pre-wave assignments;
+      a template with conflicting proposals in one wave is removed for good.
+    - Bridging (non-seed) templates need min(MAPQ of both mates) >= ``bridge_min_mapq``.
+    - SVs need at least 2 seed templates. ``chain_max_hops`` (0 = unlimited)
+      bounds the number of waves.
+
+    Returns ``{"ref": [...], "alt": [...]}`` of reads (both mates), sorted by qname.
+    Templates without a mate record are dropped, as in the legacy path.
+    """
+    cfg = config if config is not None else PhasingConfig()
+    min_support = max(1, int(cfg.chain_min_support))
+    max_hops = int(cfg.chain_max_hops)
+    bridge_mapq = int(cfg.bridge_min_mapq)
+
+    usable = {q: t for q, t in templates.items() if t[0] is not None and t[1] is not None}
+    seeds_alt = {q for q in seed_alt if q in usable}
+    seeds_ref = {q for q in seed_ref if q in usable} if not is_sv else set()
+    both = seeds_alt & seeds_ref
+    seeds_alt -= both
+    seeds_ref -= both
+    if is_sv and len(seeds_alt) < 2:
+        return {"ref": [], "alt": []}
+
+    sites = []
+    seen_keys = set()
+    for s in sorted(het_sites, key=lambda x: (x["pos"], x["ref_allele"], x["alt_allele"])):
+        key = (s["pos"], s["ref_allele"], s["alt_allele"])
+        if key not in seen_keys:
+            seen_keys.add(key)
+            sites.append(s)
+    positions = [s["pos"] for s in sites]
+    site_key = [(s["pos"], s["ref_allele"], s["alt_allele"]) for s in sites]
+    key_index = {k: i for i, k in enumerate(site_key)}
+
+    obs: Dict[Tuple, Dict[str, str]] = {k: {} for k in site_key}
+    sites_of: Dict[str, List[Tuple]] = {}
+    for q in sorted(usable):
+        read, mate = usable[q]
+        idxs = set()
+        for seg in (read, mate):
+            for s in _segment_sites(seg, sites, positions):
+                idxs.add(key_index[(s["pos"], s["ref_allele"], s["alt_allele"])])
+        for i in sorted(idxs):
+            s = sites[i]
+            allele = observe_base(read, mate, s["pos"], 1, config)
+            if allele == s["ref_allele"]:
+                o = "R"
+            elif allele == s["alt_allele"]:
+                o = "A"
+            else:
+                continue
+            obs[site_key[i]][q] = o
+            sites_of.setdefault(q, []).append(site_key[i])
+
+    het_ok = {}
+    for k in site_key:
+        n_a = sum(1 for o in obs[k].values() if o == "A")
+        n_r = len(obs[k]) - n_a
+        het_ok[k] = n_a > 0 and n_r > 0 and 5 * min(n_a, n_r) >= (n_a + n_r)
+
+    tmpl_mapq = {
+        q: min(int(t[0].mapping_quality), int(t[1].mapping_quality))
+        for q, t in usable.items()
+    }
+
+    assigned: Dict[str, str] = {}
+    for q in seeds_alt:
+        assigned[q] = "alt"
+    for q in seeds_ref:
+        assigned[q] = "ref"
+    excluded = set()
+    anchored = set()
+    frontier = sorted(assigned)
+    hop = 0
+    while frontier:
+        if max_hops > 0 and hop >= max_hops:
+            break
+        hop += 1
+        cand_sites = sorted({k for q in frontier for k in sites_of.get(q, [])} - anchored)
+        proposals: Dict[str, set] = {}
+        for k in cand_sites:
+            if not het_ok[k]:
+                continue
+            s1 = s2 = 0
+            for q, o in obs[k].items():
+                lab = assigned.get(q)
+                if lab is None:
+                    continue
+                if (lab == "alt") == (o == "A"):
+                    s1 += 1
+                else:
+                    s2 += 1
+            mx = max(s1, s2)
+            if mx < min_support or 10 * mx < 9 * (s1 + s2):
+                continue
+            anchored.add(k)
+            alt_on_alt = s1 > s2
+            for q, o in obs[k].items():
+                if q in assigned or q in excluded or tmpl_mapq[q] < bridge_mapq:
+                    continue
+                lab = "alt" if ((o == "A") == alt_on_alt) else "ref"
+                proposals.setdefault(q, set()).add(lab)
+        new = []
+        for q in sorted(proposals):
+            labs = proposals[q]
+            if len(labs) > 1:
+                excluded.add(q)
+                continue
+            assigned[q] = next(iter(labs))
+            new.append(q)
+        frontier = new
+
+    out = {"ref": [], "alt": []}
+    for q in sorted(assigned):
+        read, mate = usable[q]
+        out[assigned[q]].extend([read, mate])
+    return out
+
+
+def _reference_bases(config, ctx, resolved_chrom, start, end, reads) -> Dict[int, str]:
+    """Reference bases over ``[start, end)``: from ``--reference`` when set (via the
+    worker's cached FASTA), else reconstructed from the reads' MD tags."""
+    ref: Dict[int, str] = {}
+    start = max(0, int(start))
+    if config is not None and config.reference:
+        fasta = ctx.get_fasta(config.reference) if ctx is not None else pysam.FastaFile(config.reference)
+        try:
+            contig = ContigResolver(fasta.references).resolve(resolved_chrom)
+            if contig is not None:
+                seq = fasta.fetch(contig, start, end).upper()
+                return {start + i: b for i, b in enumerate(seq)}
+        finally:
+            if ctx is None:
+                fasta.close()
+    for read in reads:
+        if read is None or not read.has_tag("MD"):
+            continue
+        try:
+            pairs = read.get_aligned_pairs(with_seq=True)
+        except (ValueError, KeyError):
+            continue
+        for _, rp, base in pairs:
+            if rp is not None and base is not None and start <= rp < end and rp not in ref:
+                ref[rp] = base.upper()
+    return ref
+
+
+def repeat_tract(ref: Dict[int, str], pos_t: int, seq: str, kind: str) -> Tuple[int, int]:
+    """0-based half-open run of ``seq``'s repeat unit around ``pos_t``.
+
+    Deletion: starts at the deleted bases and extends while the reference stays
+    periodic. Insertion (between ``pos_t - 1`` and ``pos_t``): the reference run
+    matching the inserted unit on both sides. Unknown bases stop the extension.
+    """
+    p = minimal_period(seq)
+    unit = seq[:p]
+    if kind == "del":
+        a, b = pos_t, pos_t + len(seq)
+        while (a - 1) in ref and (a - 1 + p) in ref and ref[a - 1] == ref[a - 1 + p]:
+            a -= 1
+        while b in ref and (b - p) in ref and ref[b] == ref[b - p]:
+            b += 1
+        return a, b
+    a = b = pos_t
+    while b in ref and ref[b] == unit[(b - pos_t) % p]:
+        b += 1
+    while (a - 1) in ref and ref[a - 1] == unit[(a - 1 - pos_t) % p]:
+        a -= 1
+    return a, b
+
+
+def _indel_segment_call(seg, norm, tract, ref, min_bq):
+    """'alt', 'ref', 'other' (a different indel nearby) or None (uninformative)."""
+    pos_t, ref_t, alt_t, kind = norm
+    a, b = tract
+    if seg is None or not seg.cigartuples or seg.reference_end is None:
+        return None
+    seq = seg.query_sequence
+    quals = seg.query_qualities
+    if not seq or quals is None:
+        return None
+    window = (b - a) + 1
+    reach = max(window, 7)
+    lo, hi = a - reach, b + reach
+    found = []
+    rpos, qpos = seg.reference_start, 0
+    for op, length in seg.cigartuples:
+        if op in (0, 7, 8):
+            rpos += length
+            qpos += length
+        elif op == 1:
+            if lo <= rpos <= hi:
+                found.append(("ins", rpos, length, qpos))
+            qpos += length
+        elif op == 4:
+            qpos += length
+        elif op in (2, 3):
+            if op == 2 and lo <= rpos <= hi:
+                found.append(("del", rpos, length, qpos))
+            rpos += length
+    if found:
+        if len(found) != 1:
+            return "other"
+        f_kind, r, length, q = found[0]
+        want_len = len(alt_t) if kind == "ins" else len(ref_t)
+        shift = r - pos_t
+        if f_kind != kind or length != want_len or abs(shift) > window:
+            return "other"
+        anchor = q - 1
+        after = q + want_len if kind == "ins" else q
+        if anchor < 4 or after > len(seq) - 5:
+            return None
+        qual_idx = range(anchor, after + 1) if kind == "del" else range(anchor, q + want_len)
+        if any(quals[i] < min_bq for i in qual_idx):
+            return None
+        if kind == "ins":
+            if seq[q : q + want_len].upper() != rotate_left(alt_t, shift):
+                return "other"
+        else:
+            deleted = "".join(ref.get(r + i, "") for i in range(want_len))
+            if len(deleted) == want_len and deleted != rotate_left(ref_t, shift):
+                return "other"
+        return "alt"
+    flank_lo, flank_hi = a - 7, b + 7
+    if seg.reference_start > flank_lo or seg.reference_end < flank_hi:
+        return None
+    q_lo = ref_to_query_pos(seg, flank_lo)
+    q_hi = ref_to_query_pos(seg, flank_hi - 1)
+    if q_lo is None or q_hi is None or q_lo < 4 or q_hi > len(seq) - 5:
+        return None
+    return "ref"
+
+
+def indel_cigar_call(read, mate, norm, tract, ref, config: Optional[PhasingConfig]):
+    """Template-level indel-cigar call: 'alt', 'ref' or None (also for 'other')."""
+    cfg = config if config is not None else PhasingConfig()
+    c_r = _indel_segment_call(read, norm, tract, ref, cfg.min_gt_qual)
+    c_m = _indel_segment_call(mate, norm, tract, ref, cfg.min_gt_qual)
+    if heuristic_on(config, "overlapping-pairs"):
+        calls = {c for c in (c_r, c_m) if c is not None}
+        call = calls.pop() if len(calls) == 1 else None
+    else:
+        call = c_r if c_r is not None else c_m
+    return call if call in ("alt", "ref") else None
 
 
 def _open_standalone_alignment(bam_name, cram_ref):
@@ -741,9 +1286,19 @@ def collect_reads_snv(
 
     try:
         if concordant_upper_len is None:
-            concordant_upper_len = estimate_concordant_insert_len(
-                bamfile, insert_size_max_sample, stdevs, readlen=readlen
-            )
+            if config is not None:
+                concordant_upper_len = estimate_insert_stats(bamfile, config, readlen=readlen)
+            else:
+                concordant_upper_len = estimate_concordant_insert_len(
+                    bamfile, insert_size_max_sample, stdevs, readlen=readlen
+                )
+
+        cigar_qc = heuristic_on(config, "cigar-qc")
+        primary_only = heuristic_on(config, "primary-mate")
+        keep_overlapping = heuristic_on(config, "overlapping-pairs")
+        use_observe = heuristic_on(config, "site-base-quality") or keep_overlapping
+        indel_cigar = heuristic_on(config, "indel-cigar")
+        max_reads_on = heuristic_on(config, "max-reads")
 
         supporting_reads = []
         informative_reads = {"alt": supporting_reads, "ref": []}
@@ -759,6 +1314,11 @@ def collect_reads_snv(
         win_start = position - 1 if (exact_contig or fix_io) else position
         f_start, f_end = clamp_bam_interval(win_start, position + 1)
 
+        # indel-cigar: normalise once, before the SNV/MNV vs INDEL dispatch.
+        norm = normalize_alleles(position, ref, alt) if indel_cigar else None
+        if norm is not None and norm[3] in ("complex", "none"):
+            return {"alt": [], "ref": []}, concordant_upper_len
+
         target_intervals: List[Tuple[int, int]] = [(f_start, f_end)]
         if not no_extended and het_sites:
             target_intervals.extend(
@@ -769,18 +1329,32 @@ def collect_reads_snv(
             bamfile, resolved_chrom, target_intervals, pad=pad
         )
 
-        bam_iter = window_pool.fetch(resolved_chrom, f_start, f_end)
-        for read in bam_iter:
-            insert_size = abs(read.tlen - (readlen * 2))
+        tract = ref_bases = None
+        fetch_start, fetch_end = f_start, f_end
+        if norm is not None and norm[3] in ("ins", "del"):
+            pos_t, ref_t, alt_t, kind = norm
+            ctx_reads = list(window_pool.fetch(resolved_chrom, pos_t - 300, pos_t + 300))
+            ref_bases = _reference_bases(
+                config, ctx, resolved_chrom, pos_t - 300, pos_t + 300, ctx_reads
+            )
+            tract = repeat_tract(ref_bases, pos_t, alt_t if kind == "ins" else ref_t, kind)
+            fetch_start, fetch_end = clamp_bam_interval(tract[0] - 7, tract[1] + 7)
+
+        seen_templates = set()
+        bam_iter = window_pool.fetch(resolved_chrom, fetch_start, fetch_end)
+        for i, read in enumerate(bam_iter):
+            if max_reads_on and i >= MAX_READS_POINT_CEILING:
+                break
+            insert_size = insert_metric(read, readlen, config)
             if not goodread(
-                read, min_mapq=min_map_qual, min_base_qual=min_gt_qual
+                read, min_mapq=min_map_qual, min_base_qual=min_gt_qual, cigar_qc=cigar_qc
             ) or (insert_size > concordant_upper_len):
                 continue
             # find mate for informative site check
             try:
-                mate = window_pool.mate(read)
+                mate = window_pool.mate(read, primary_only=primary_only)
                 if not goodread(
-                    mate, min_mapq=min_map_qual, min_base_qual=min_gt_qual
+                    mate, min_mapq=min_map_qual, min_base_qual=min_gt_qual, cigar_qc=cigar_qc
                 ):
                     continue
             except ValueError:
@@ -791,22 +1365,44 @@ def collect_reads_snv(
                 continue
             read_coords = [read.reference_start, read.reference_end]
             mate_coords = [mate.reference_start, mate.reference_end]
-            if (
+            if not keep_overlapping and (
                 mate_coords[0] <= read_coords[0] <= mate_coords[1]
                 or mate_coords[0] <= read_coords[1] <= mate_coords[1]
             ):
                 continue
+            if keep_overlapping:
+                # Both mates can now overlap the DNM: evaluate each template once.
+                if read.query_name in seen_templates:
+                    continue
+                seen_templates.add(read.query_name)
 
-            if len(ref) == len(alt):
-                snv_match_alleles(
-                    informative_reads,
-                    read,
-                    mate,
-                    ref,
-                    alt,
-                    position,
-                    readlen=readlen,
-                )
+            if norm is not None:
+                pos_t, ref_t, alt_t, kind = norm
+                if kind in ("ins", "del"):
+                    call = indel_cigar_call(read, mate, norm, tract, ref_bases, config)
+                else:
+                    allele = observe_base(read, mate, pos_t, len(ref_t), config)
+                    call = "ref" if allele == ref_t else ("alt" if allele == alt_t else None)
+                if call is not None:
+                    informative_reads[call].append(read)
+                    informative_reads[call].append(mate)
+            elif len(ref) == len(alt):
+                if use_observe:
+                    allele = observe_base(read, mate, position, len(ref), config)
+                    if allele == ref:
+                        informative_reads["ref"].extend([read, mate])
+                    elif allele == alt:
+                        informative_reads["alt"].extend([read, mate])
+                else:
+                    snv_match_alleles(
+                        informative_reads,
+                        read,
+                        mate,
+                        ref,
+                        alt,
+                        position,
+                        readlen=readlen,
+                    )
             else:
                 indel_match_alleles(
                     informative_reads,
@@ -817,6 +1413,16 @@ def collect_reads_snv(
                     position,
                     min_base_qual=min_gt_qual,
                 )
+
+        if max_reads_on:
+            kept = cap_templates(
+                (r.query_name for hap in ("alt", "ref") for r in informative_reads[hap]),
+                config.max_reads,
+            )
+            informative_reads = {
+                hap: [r for r in informative_reads[hap] if r.query_name in kept]
+                for hap in ("alt", "ref")
+            }
 
         if no_extended:
             return informative_reads, concordant_upper_len
@@ -856,12 +1462,15 @@ def collect_reads_sv(
     split_error_margin,
     config: Optional[PhasingConfig] = None,
     ctx: Optional[WorkerContext] = None,
+    vartype: Optional[str] = None,
 ):
     """
     given an alignment file name, a de novo SV region,
     and a list of heterozygous sites for haplotype grouping,
     return the reads that support the variant as a dictionary with two lists,
     containing reads that support and reads that don't
+
+    ``vartype`` selects the sv-pair-model (DEL only; DUP/INV keep the legacy rule).
     """
     if config is not None:
         no_extended = config.no_extended
@@ -880,9 +1489,22 @@ def collect_reads_sv(
 
     try:
         if concordant_upper_len is None:
-            concordant_upper_len = estimate_concordant_insert_len(
-                bamfile, insert_size_max_sample, stdevs, readlen=readlen
-            )
+            if config is not None:
+                concordant_upper_len = estimate_insert_stats(bamfile, config, readlen=readlen)
+            else:
+                concordant_upper_len = estimate_concordant_insert_len(
+                    bamfile, insert_size_max_sample, stdevs, readlen=readlen
+                )
+
+        cigar_qc = heuristic_on(config, "cigar-qc")
+        primary_only = heuristic_on(config, "primary-mate")
+        accumulate_bans = heuristic_on(config, "sv-banned-reads")
+        max_reads_on = heuristic_on(config, "max-reads")
+        pair_model = (
+            heuristic_on(config, "sv-pair-model")
+            and str(vartype or "").upper() == "DEL"
+            and isinstance(concordant_upper_len, FragmentStats)
+        )
 
         resolved_chrom = resolver.resolve(region["chrom"])
         if resolved_chrom is None:
@@ -907,33 +1529,41 @@ def collect_reads_sv(
 
         supporting_reads = []
         banned_reads = []
+        banned_all = set()
         var_len = abs(float(region["end"]) - float(region["start"]))
         for position, (f_start, f_end) in zip(bp_positions, bp_intervals):
             bam_iter = window_pool.fetch(resolved_chrom, f_start, f_end)
             banned_reads = []
-            for read in bam_iter:
+            for i, read in enumerate(bam_iter):
+                if max_reads_on and i >= MAX_READS_SV_CEILING:
+                    break
                 # skip if the mate has been banned for QC issues
-                if read.query_name in banned_reads:
+                if read.query_name in banned_reads or (
+                    accumulate_bans and read.query_name in banned_all
+                ):
                     continue
                 if not goodread(
-                    read, True, min_mapq=min_map_qual, min_base_qual=min_gt_qual
+                    read, True, min_mapq=min_map_qual, min_base_qual=min_gt_qual,
+                    cigar_qc=cigar_qc,
                 ):
                     continue
 
                 # find mate for informative site check
                 try:
-                    mate = window_pool.mate(read)
+                    mate = window_pool.mate(read, primary_only=primary_only)
                 except ValueError:
                     continue
-                insert_size = abs(read.tlen - (readlen * 2))
+                insert_size = insert_metric(read, readlen, config)
                 if not goodread(
-                    mate, True, min_mapq=min_map_qual, min_base_qual=min_gt_qual
+                    mate, True, min_mapq=min_map_qual, min_base_qual=min_gt_qual,
+                    cigar_qc=cigar_qc,
                 ):
                     continue
 
                 start_matches, end_matches = count_edge_cigar_matches(read, 10)
                 if end_matches < 7 and start_matches < 7:
                     banned_reads.append(read.query_name)
+                    banned_all.add(read.query_name)
                     continue
 
                 if read.has_tag("SA"):
@@ -945,7 +1575,9 @@ def collect_reads_sv(
                         supporting_reads.append(read)
                         supporting_reads.append(mate)
                 elif (insert_size > concordant_upper_len) and (
-                    0.7 < abs(var_len / insert_size) < 1.3
+                    del_pair_fits(read, mate, var_len, concordant_upper_len, stdevs)
+                    if pair_model
+                    else 0.7 < abs(var_len / insert_size) < 1.3
                 ):
                     left_read_positions = [
                         min(mate.reference_start, read.reference_start),
@@ -972,10 +1604,20 @@ def collect_reads_sv(
                     supporting_reads.append(mate)
                     supporting_reads.append(read)
 
+        final_bans = banned_all if accumulate_bans else banned_reads
         filtered_supporting_reads = []
         for read in supporting_reads:
-            if read.query_name not in banned_reads:
+            if read.query_name not in final_bans:
                 filtered_supporting_reads.append(read)
+
+        if max_reads_on and filtered_supporting_reads:
+            # The SV template cap applies only after filtering to supporting reads.
+            kept = cap_templates(
+                (r.query_name for r in filtered_supporting_reads), config.max_reads
+            )
+            filtered_supporting_reads = [
+                r for r in filtered_supporting_reads if r.query_name in kept
+            ]
 
         # don't try to call phase with fewer than 2 supporting reads
         if len(filtered_supporting_reads) < 2:
@@ -997,11 +1639,25 @@ def collect_reads_sv(
             contig_resolver=resolver,
             window_pool=window_pool,
             config=config,
+            is_sv=True,
         )
         return informative_reads, concordant_upper_len
     finally:
         if owns_handle:
             bamfile.close()
+
+
+def del_pair_fits(read, mate, var_len, stats, stdevs) -> bool:
+    """sv-pair-model (DEL): FR pair whose implied deletion length fits the SV.
+
+    The leftmost mate must be forward and the rightmost reverse, and
+    ``|(|tlen| - mean_frag) - var_len| <= max(0.3 * var_len, stdevs * sd)``.
+    """
+    left, right = (read, mate) if read.reference_start <= mate.reference_start else (mate, read)
+    if left.is_reverse or not right.is_reverse:
+        return False
+    implied_len = abs(read.template_length) - stats.mean
+    return abs(implied_len - var_len) <= max(0.3 * var_len, stdevs * stats.sd)
 
 
 if __name__ == "__main__":

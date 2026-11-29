@@ -16,13 +16,17 @@ from .utils import (
     VariantProcessingError,
     build_record_key,
     format_variant_key,
+    heuristic_on,
     is_autophaseable,
+    observe_base,
     ref_to_query_pos,
     sort_site_strings,
 )
 
 
-def phase_by_reads(matches):
+def phase_by_reads(matches, config: Optional[PhasingConfig] = None):
+    """Same as ``snv_phaser.phase_by_reads`` (site-base-quality aware)."""
+    site_bq = heuristic_on(config, "site-base-quality")
     origin_parent_data = {}
 
     for ref_alt in matches:
@@ -32,10 +36,15 @@ def phase_by_reads(matches):
                 if len(origin_parent_data) == 0:
                     origin_parent_data[match["ref_parent"]] = []
                     origin_parent_data[match["alt_parent"]] = []
-                read_pos = ref_to_query_pos(read, match["pos"])
-                if read_pos is None:
-                    continue
-                kid_allele = read.query_sequence[read_pos]
+                if site_bq:
+                    kid_allele = observe_base(read, None, match["pos"], 1, config)
+                    if kid_allele is None:
+                        continue
+                else:
+                    read_pos = ref_to_query_pos(read, match["pos"])
+                    if read_pos is None:
+                        continue
+                    kid_allele = read.query_sequence[read_pos]
 
                 read_origin = ""
                 if kid_allele == match["ref_allele"]:
@@ -120,15 +129,18 @@ def _phase_one_sv_reads(
             config.split_error_margin,
             config=config,
             ctx=ctx,
+            vartype=denovo.get("vartype"),
         )
-        matches = match_informative_sites(dnm_reads, denovo["candidate_sites"])
+        matches = match_informative_sites(
+            dnm_reads, denovo["candidate_sites"], config=config
+        )
 
         if len(matches["alt"]) <= 0 and len(matches["ref"]) <= 0:
             if skip_recorder is not None:
                 skip_recorder.record("no_overlapping_reads", variant_key=vkey)
             return None
 
-        counts = phase_by_reads(matches)
+        counts = phase_by_reads(matches, config=config)
         if dad_id in counts:
             dad_informative_sites = sort_site_strings(
                 {str(c[1]) for c in counts[dad_id]}

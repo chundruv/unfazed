@@ -220,7 +220,9 @@ def setup_args():
 
     parser.add_argument(
         "--max-reads",
-        help="maximum number of reads to collect for phasing a single variant",
+        help="maximum templates kept per locus (lowest crc32 of the read name); "
+        "only used by the max-reads heuristic, which is off by default, so "
+        "currently has no effect",
         type=int,
         default=100,
     )

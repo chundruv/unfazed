@@ -7,6 +7,7 @@ import sys
 import threading
 from typing import Any, Dict, FrozenSet, Iterable, Iterator, List, Optional, Tuple
 import warnings
+import zlib
 
 import cyvcf2
 import pysam
@@ -209,6 +210,11 @@ class PhasingConfig:
     readlen: int = 151
     split_error_margin: int = 5
     max_reads: int = 100
+    # template-chaining parameters (internal; used only when that heuristic is on).
+    # 0 for chain_max_hops means no hop limit.
+    bridge_min_mapq: int = 20
+    chain_min_support: int = 2
+    chain_max_hops: int = 0
     fixes: FrozenSwitchMap = field(
         default_factory=lambda: FrozenSwitchMap(defaults=DEFAULT_FIXES)
     )
@@ -302,6 +308,10 @@ class PhasingConfig:
     def heuristic_enabled(self, name: str) -> bool:
         return bool(self.heuristics[name])
 
+    @property
+    def enabled_heuristics(self) -> Tuple[str, ...]:
+        return tuple(k for k, v in self.heuristics.items() if v)
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "dnms": self.dnms,
@@ -332,6 +342,9 @@ class PhasingConfig:
             "readlen": self.readlen,
             "split_error_margin": self.split_error_margin,
             "max_reads": self.max_reads,
+            "bridge_min_mapq": self.bridge_min_mapq,
+            "chain_min_support": self.chain_min_support,
+            "chain_max_hops": self.chain_max_hops,
             "fixes": dict(self.fixes),
             "heuristics": dict(self.heuristics),
         }
@@ -371,6 +384,77 @@ def sort_site_strings(sites: Iterable[str]) -> List[str]:
     return sorted(sites, key=_key)
 
 
+def heuristic_on(config: Optional["PhasingConfig"], name: str) -> bool:
+    """True iff ``config`` enables heuristic ``name`` (all heuristics are off without a config)."""
+    return bool(config is not None and config.heuristic_enabled(name))
+
+
+# Internal depth ceilings for the max-reads heuristic (records read per locus).
+MAX_READS_POINT_CEILING = 5000
+MAX_READS_SV_CEILING = 25000
+
+
+def template_crc32(qname: str) -> int:
+    return zlib.crc32(str(qname).encode("utf-8")) & 0xFFFFFFFF
+
+
+def cap_templates(qnames: Iterable[str], max_templates: int) -> FrozenSet[str]:
+    """Keep at most ``max_templates`` distinct templates with the lowest crc32(qname).
+
+    Ties (crc32 collisions) are broken by name, so the kept set is deterministic.
+    """
+    unique = sorted(set(qnames), key=lambda q: (template_crc32(q), q))
+    if max_templates is None or max_templates < 0:
+        return frozenset(unique)
+    return frozenset(unique[: int(max_templates)])
+
+
+def rotate_left(seq: str, k: int) -> str:
+    """Rotate ``seq`` left by ``k`` (negative ``k`` rotates right)."""
+    if not seq:
+        return seq
+    k = k % len(seq)
+    return seq[k:] + seq[:k]
+
+
+def minimal_period(seq: str) -> int:
+    """Smallest p >= 1 with seq[i] == seq[i - p] for all i >= p (len(seq) if aperiodic)."""
+    n = len(seq)
+    for p in range(1, n + 1):
+        if all(seq[i] == seq[i - p] for i in range(p, n)):
+            return p
+    return max(1, n)
+
+
+def normalize_alleles(pos: int, ref: str, alt: str) -> Tuple[int, str, str, str]:
+    """Trim the shared suffix, then the shared prefix, of a biallelic REF/ALT pair.
+
+    Returns ``(pos_t, ref_t, alt_t, kind)`` with ``pos_t = pos + prefix_len`` (0-based)
+    and ``kind`` one of ``snv``, ``mnv``, ``ins`` (``ref_t`` empty), ``del``
+    (``alt_t`` empty), ``complex`` (both non-empty, unequal lengths) or ``none``
+    (identical alleles).
+    """
+    r, a = str(ref).upper(), str(alt).upper()
+    while r and a and r[-1] == a[-1]:
+        r, a = r[:-1], a[:-1]
+    prefix = 0
+    while prefix < len(r) and prefix < len(a) and r[prefix] == a[prefix]:
+        prefix += 1
+    r, a = r[prefix:], a[prefix:]
+    pos_t = int(pos) + prefix
+    if not r and not a:
+        kind = "none"
+    elif not r:
+        kind = "ins"
+    elif not a:
+        kind = "del"
+    elif len(r) == len(a):
+        kind = "snv" if len(r) == 1 else "mnv"
+    else:
+        kind = "complex"
+    return pos_t, r, a, kind
+
+
 def ref_to_query_pos(read: Any, target_ref_pos: int) -> Optional[int]:
     """Return 0-based query index aligned to ``target_ref_pos``, or ``None``.
 
@@ -402,6 +486,73 @@ def ref_to_query_pos(read: Any, target_ref_pos: int) -> Optional[int]:
                 return None
             rpos += length
     return None
+
+
+def _observe_segment(
+    seg: Any, ref_pos: int, length: int, check_quality: bool, min_bq: int, readlen: int
+) -> Tuple[bool, Optional[str]]:
+    """Return ``(covers, allele)`` for one segment; ``allele`` is None when unusable."""
+    if seg is None or not seg.cigartuples:
+        return (False, None)
+    qpos = ref_to_query_pos(seg, ref_pos)
+    if qpos is None:
+        return (False, None)
+    for i in range(1, length):
+        # MNV bases must be contiguous M/=/X: each next ref base maps to the next query base.
+        if ref_to_query_pos(seg, ref_pos + i) != qpos + i:
+            return (True, None)
+    seq = seg.query_sequence
+    if not seq:
+        return (True, None)
+    if check_quality:
+        if qpos < 4 or qpos + length > len(seq) - 4:
+            return (True, None)
+        quals = seg.query_qualities
+        if quals is None or any(q < min_bq for q in quals[qpos : qpos + length]):
+            return (True, None)
+    else:
+        # Legacy get_allele_at margin rule.
+        if qpos < 4 or qpos > (readlen - 4) or len(seq) <= qpos + length:
+            return (True, None)
+    return (True, seq[qpos : qpos + length])
+
+
+def observe_base(
+    read: Any,
+    mate: Any,
+    ref_pos: int,
+    length: int = 1,
+    config: Optional["PhasingConfig"] = None,
+    check_quality: Optional[bool] = None,
+    consensus: Optional[bool] = None,
+) -> Optional[str]:
+    """Template-level allele at ``ref_pos`` (``length`` bases), or None.
+
+    - ``check_quality`` (site-base-quality): every base has BQ >= ``min_gt_qual``
+      and ``4 <= qpos`` and ``qpos + length <= len(seq) - 4``; otherwise the legacy
+      ``get_allele_at`` margin rule applies.
+    - MNVs (``length`` > 1) need a contiguous M/=/X alignment.
+    - ``consensus`` (overlapping-pairs): when both mates give a usable allele they
+      must agree; otherwise the read is used if it covers the position, else the
+      mate (the legacy order).
+    """
+    cfg = config if config is not None else PhasingConfig()
+    if check_quality is None:
+        check_quality = heuristic_on(config, "site-base-quality")
+    if consensus is None:
+        consensus = heuristic_on(config, "overlapping-pairs")
+    min_bq = cfg.min_gt_qual
+    readlen = cfg.readlen
+    cov_r, a_r = _observe_segment(read, ref_pos, length, check_quality, min_bq, readlen)
+    if not consensus:
+        if cov_r:
+            return a_r
+        cov_m, a_m = _observe_segment(mate, ref_pos, length, check_quality, min_bq, readlen)
+        return a_m if cov_m else None
+    _, a_m = _observe_segment(mate, ref_pos, length, check_quality, min_bq, readlen)
+    if a_r is not None and a_m is not None:
+        return a_r if a_r == a_m else None
+    return a_r if a_r is not None else a_m
 
 
 def count_unaligned_query_bases(read: Any) -> int:
@@ -764,6 +915,17 @@ class WorkerContext:
             Tuple[str, Optional[FrozenSet[str]]],
             Tuple[Any, Dict[str, int], ContigResolver],
         ] = {}
+        self._fastas: Dict[str, Any] = {}
+
+    def get_fasta(self, fasta_path: str) -> Any:
+        """Cached ``pysam.FastaFile`` for ``fasta_path`` (used only by indel-cigar)."""
+        self._check_thread()
+        key = str(fasta_path)
+        handle = self._fastas.get(key)
+        if handle is None:
+            handle = pysam.FastaFile(key)
+            self._fastas[key] = handle
+        return handle
 
     def _check_thread(self) -> None:
         if threading.get_ident() != self.owner_thread_id:
@@ -883,6 +1045,12 @@ class WorkerContext:
                 except Exception:
                     pass
         self._vcfs.clear()
+        for handle in self._fastas.values():
+            try:
+                handle.close()
+            except Exception:
+                pass
+        self._fastas.clear()
 
     def __enter__(self) -> "WorkerContext":
         return self

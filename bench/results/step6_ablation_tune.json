@@ -1,0 +1,4301 @@
+{
+  "description": "Pre-registered tune-only ablation of the Step 6 heuristics; selection input for Step 8 (defaults unchanged here).",
+  "rule": {
+    "order": [
+      "fragment-length",
+      "cigar-qc",
+      "sv-banned-reads",
+      "primary-mate",
+      "sv-pair-model",
+      "sv-site-windows",
+      "cnv-kid-quality",
+      "het-site-kid-quality",
+      "site-base-quality",
+      "overlapping-pairs",
+      "multisnp-allele-check",
+      "template-chaining",
+      "indel-cigar",
+      "max-reads",
+      "strict-ambig-both"
+    ],
+    "safety_switches": [
+      "cigar-qc",
+      "max-reads",
+      "primary-mate",
+      "strict-ambig-both"
+    ],
+    "gain": "delta n_concordant >= max(2, ceil(0.01 x current n_phased)) in some stratum and paired block-bootstrap 95% lower bound >= 0",
+    "safety": "no stratum: n_concordant falls or n_discordant rises",
+    "a2": "check_a2_or_a4_gate vs the current set on tune (count rule when min n_phased < 100)",
+    "chaining_defaults": {
+      "bridge_min_mapq": 20,
+      "chain_min_support": 2,
+      "chain_max_hops": 0
+    }
+  },
+  "step5_parity": {
+    "n_items": 1397,
+    "n_mismatched": 0,
+    "mismatched_item_ids": [],
+    "gated_counts_equal": true,
+    "passed": true
+  },
+  "baseline_counts": {
+    "snv_pseudo_dnms": {
+      "n_total": 1262,
+      "n_phased": 788,
+      "n_concordant": 787,
+      "n_discordant": 1,
+      "n_ambiguous": 40,
+      "n_unphased": 434,
+      "n_missing": 0,
+      "discordance_rate": 0.001269
+    },
+    "indel_pseudo_dnms": {
+      "n_total": 117,
+      "n_phased": 61,
+      "n_concordant": 60,
+      "n_discordant": 1,
+      "n_ambiguous": 7,
+      "n_unphased": 49,
+      "n_missing": 0,
+      "discordance_rate": 0.016393
+    },
+    "sv_events": {
+      "n_total": 18,
+      "n_phased": 13,
+      "n_concordant": 13,
+      "n_discordant": 0,
+      "n_ambiguous": 1,
+      "n_unphased": 4,
+      "n_missing": 0,
+      "discordance_rate": 0.0
+    }
+  },
+  "cumulative": [
+    {
+      "switch": "fragment-length",
+      "accepted": false,
+      "reason": "A2 failed against the current set",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "snv_pseudo_dnms: n_concordant(786) < ref(787)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": -1,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            -3.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            3.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [
+        "snv_pseudo_dnms"
+      ],
+      "is_safety_switch": false,
+      "candidate_set": [
+        "fragment-length"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "snv_pseudo_dnms: n_concordant(786) < ref(787)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 787,
+          "n_concordant": 786,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 435,
+          "n_missing": 0,
+          "discordance_rate": 0.001271
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 14,
+          "n_concordant": 14,
+          "n_discordant": 0,
+          "n_ambiguous": 0,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "cigar-qc",
+      "accepted": true,
+      "reason": "safety switch, no stratum worse",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": true,
+      "candidate_set": [
+        "cigar-qc"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "sv-banned-reads",
+      "accepted": false,
+      "reason": "no qualifying gain",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": false,
+      "candidate_set": [
+        "cigar-qc",
+        "sv-banned-reads"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "primary-mate",
+      "accepted": true,
+      "reason": "safety switch, no stratum worse",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": true,
+      "candidate_set": [
+        "cigar-qc",
+        "primary-mate"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "sv-pair-model",
+      "accepted": false,
+      "reason": "no qualifying gain",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 2,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -2.0,
+            6.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": false,
+      "candidate_set": [
+        "cigar-qc",
+        "primary-mate",
+        "sv-pair-model"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 15,
+          "n_concordant": 15,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 2,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "sv-site-windows",
+      "accepted": false,
+      "reason": "A2 failed against the current set",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "sv_events: n_concordant(12) < ref(13)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": -1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [
+        "sv_events"
+      ],
+      "is_safety_switch": false,
+      "candidate_set": [
+        "cigar-qc",
+        "primary-mate",
+        "sv-site-windows"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "sv_events: n_concordant(12) < ref(13)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 12,
+          "n_concordant": 12,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "cnv-kid-quality",
+      "accepted": false,
+      "reason": "no qualifying gain",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": false,
+      "candidate_set": [
+        "cigar-qc",
+        "cnv-kid-quality",
+        "primary-mate"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "het-site-kid-quality",
+      "accepted": false,
+      "reason": "A2 failed against the current set",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "snv_pseudo_dnms: n_concordant(786) < ref(787)",
+          "sv_events: n_concordant(12) < ref(13)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": -1,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            -16.025,
+            11.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            3.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": -1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [
+        "snv_pseudo_dnms",
+        "sv_events"
+      ],
+      "is_safety_switch": false,
+      "candidate_set": [
+        "cigar-qc",
+        "het-site-kid-quality",
+        "primary-mate"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "snv_pseudo_dnms: n_concordant(786) < ref(787)",
+          "sv_events: n_concordant(12) < ref(13)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 787,
+          "n_concordant": 786,
+          "n_discordant": 1,
+          "n_ambiguous": 42,
+          "n_unphased": 433,
+          "n_missing": 0,
+          "discordance_rate": 0.001271
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 62,
+          "n_concordant": 61,
+          "n_discordant": 1,
+          "n_ambiguous": 6,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016129
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 12,
+          "n_concordant": 12,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "site-base-quality",
+      "accepted": false,
+      "reason": "A2 failed against the current set",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "snv_pseudo_dnms: n_concordant(786) < ref(787)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": -1,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            -7.0,
+            4.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 3,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            7.0
+          ],
+          "delta_discordant": 0,
+          "gain": true
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [
+        "snv_pseudo_dnms"
+      ],
+      "is_safety_switch": false,
+      "candidate_set": [
+        "cigar-qc",
+        "primary-mate",
+        "site-base-quality"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "snv_pseudo_dnms: n_concordant(786) < ref(787)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 787,
+          "n_concordant": 786,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 435,
+          "n_missing": 0,
+          "discordance_rate": 0.001271
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 64,
+          "n_concordant": 63,
+          "n_discordant": 1,
+          "n_ambiguous": 5,
+          "n_unphased": 48,
+          "n_missing": 0,
+          "discordance_rate": 0.015625
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "overlapping-pairs",
+      "accepted": false,
+      "reason": "no qualifying gain",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 7,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            20.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 3,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -2.0,
+            10.0
+          ],
+          "delta_discordant": -1,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": false,
+      "candidate_set": [
+        "cigar-qc",
+        "overlapping-pairs",
+        "primary-mate"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 795,
+          "n_concordant": 794,
+          "n_discordant": 1,
+          "n_ambiguous": 38,
+          "n_unphased": 429,
+          "n_missing": 0,
+          "discordance_rate": 0.001258
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 63,
+          "n_concordant": 63,
+          "n_discordant": 0,
+          "n_ambiguous": 5,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "multisnp-allele-check",
+      "accepted": false,
+      "reason": "A2 failed against the current set",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "sv_events: min(n_phased)=13<100 and n_discordant(1) > ref(0)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 17,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            50.0
+          ],
+          "delta_discordant": 0,
+          "gain": true
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            3.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            3.0
+          ],
+          "delta_discordant": 1,
+          "gain": false
+        }
+      },
+      "worse_strata": [
+        "sv_events"
+      ],
+      "is_safety_switch": false,
+      "candidate_set": [
+        "cigar-qc",
+        "multisnp-allele-check",
+        "primary-mate"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "sv_events: min(n_phased)=13<100 and n_discordant(1) > ref(0)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 805,
+          "n_concordant": 804,
+          "n_discordant": 1,
+          "n_ambiguous": 23,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001242
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 62,
+          "n_concordant": 61,
+          "n_discordant": 1,
+          "n_ambiguous": 6,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016129
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 14,
+          "n_concordant": 13,
+          "n_discordant": 1,
+          "n_ambiguous": 0,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.071429
+        }
+      }
+    },
+    {
+      "switch": "template-chaining",
+      "accepted": false,
+      "reason": "no qualifying gain",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 15,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            -1.0,
+            42.025
+          ],
+          "delta_discordant": -1,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            5.0
+          ],
+          "delta_discordant": -1,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            3.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": false,
+      "candidate_set": [
+        "cigar-qc",
+        "primary-mate",
+        "template-chaining"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 802,
+          "n_concordant": 802,
+          "n_discordant": 0,
+          "n_ambiguous": 27,
+          "n_unphased": 433,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 61,
+          "n_discordant": 0,
+          "n_ambiguous": 8,
+          "n_unphased": 48,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 0,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "indel-cigar",
+      "accepted": true,
+      "reason": "gain",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 5,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            14.0
+          ],
+          "delta_discordant": -1,
+          "gain": true
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": false,
+      "candidate_set": [
+        "cigar-qc",
+        "indel-cigar",
+        "primary-mate"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 65,
+          "n_concordant": 65,
+          "n_discordant": 0,
+          "n_ambiguous": 2,
+          "n_unphased": 50,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "max-reads",
+      "accepted": true,
+      "reason": "safety switch, no stratum worse",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": true,
+      "candidate_set": [
+        "cigar-qc",
+        "indel-cigar",
+        "max-reads",
+        "primary-mate"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 65,
+          "n_concordant": 65,
+          "n_discordant": 0,
+          "n_ambiguous": 2,
+          "n_unphased": 50,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "strict-ambig-both",
+      "accepted": false,
+      "reason": "A2 failed against the current set",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "sv_events: n_concordant(12) < ref(13)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": -1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [
+        "sv_events"
+      ],
+      "is_safety_switch": true,
+      "candidate_set": [
+        "cigar-qc",
+        "indel-cigar",
+        "max-reads",
+        "primary-mate",
+        "strict-ambig-both"
+      ],
+      "a2_vs_step5_if_accepted": {
+        "gate": "A2-vs-step5",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "sv_events: n_concordant(12) < ref(13)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "candidate_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 65,
+          "n_concordant": 65,
+          "n_discordant": 0,
+          "n_ambiguous": 2,
+          "n_unphased": 50,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 12,
+          "n_concordant": 12,
+          "n_discordant": 0,
+          "n_ambiguous": 2,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    }
+  ],
+  "selected_switches": [
+    "cigar-qc",
+    "indel-cigar",
+    "max-reads",
+    "primary-mate"
+  ],
+  "selected_counts": {
+    "snv_pseudo_dnms": {
+      "n_total": 1262,
+      "n_phased": 788,
+      "n_concordant": 787,
+      "n_discordant": 1,
+      "n_ambiguous": 40,
+      "n_unphased": 434,
+      "n_missing": 0,
+      "discordance_rate": 0.001269
+    },
+    "indel_pseudo_dnms": {
+      "n_total": 117,
+      "n_phased": 65,
+      "n_concordant": 65,
+      "n_discordant": 0,
+      "n_ambiguous": 2,
+      "n_unphased": 50,
+      "n_missing": 0,
+      "discordance_rate": 0.0
+    },
+    "sv_events": {
+      "n_total": 18,
+      "n_phased": 13,
+      "n_concordant": 13,
+      "n_discordant": 0,
+      "n_ambiguous": 1,
+      "n_unphased": 4,
+      "n_missing": 0,
+      "discordance_rate": 0.0
+    }
+  },
+  "selected_a2_vs_step5": {
+    "gate": "A2-vs-step5",
+    "split": "tune",
+    "passed": true,
+    "failures": [],
+    "rules_applied": {
+      "snv_pseudo_dnms": "rate",
+      "indel_pseudo_dnms": "count",
+      "sv_events": "count"
+    }
+  },
+  "marginal_descriptive": [
+    {
+      "switch": "fragment-length",
+      "accepted": false,
+      "reason": "A2 failed against the current set",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "snv_pseudo_dnms: n_concordant(786) < ref(787)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": -1,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            -3.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            3.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [
+        "snv_pseudo_dnms"
+      ],
+      "is_safety_switch": false,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 787,
+          "n_concordant": 786,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 435,
+          "n_missing": 0,
+          "discordance_rate": 0.001271
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 14,
+          "n_concordant": 14,
+          "n_discordant": 0,
+          "n_ambiguous": 0,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "cigar-qc",
+      "accepted": true,
+      "reason": "safety switch, no stratum worse",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": true,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "sv-banned-reads",
+      "accepted": false,
+      "reason": "no qualifying gain",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": false,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "primary-mate",
+      "accepted": true,
+      "reason": "safety switch, no stratum worse",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": true,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "sv-pair-model",
+      "accepted": false,
+      "reason": "no qualifying gain",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 2,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -2.0,
+            6.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": false,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 15,
+          "n_concordant": 15,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 2,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "sv-site-windows",
+      "accepted": false,
+      "reason": "A2 failed against the current set",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "sv_events: n_concordant(12) < ref(13)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": -1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [
+        "sv_events"
+      ],
+      "is_safety_switch": false,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 12,
+          "n_concordant": 12,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "cnv-kid-quality",
+      "accepted": false,
+      "reason": "no qualifying gain",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": false,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "het-site-kid-quality",
+      "accepted": false,
+      "reason": "A2 failed against the current set",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "snv_pseudo_dnms: n_concordant(786) < ref(787)",
+          "sv_events: n_concordant(12) < ref(13)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": -1,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            -16.025,
+            11.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            3.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": -1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [
+        "snv_pseudo_dnms",
+        "sv_events"
+      ],
+      "is_safety_switch": false,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 787,
+          "n_concordant": 786,
+          "n_discordant": 1,
+          "n_ambiguous": 42,
+          "n_unphased": 433,
+          "n_missing": 0,
+          "discordance_rate": 0.001271
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 62,
+          "n_concordant": 61,
+          "n_discordant": 1,
+          "n_ambiguous": 6,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016129
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 12,
+          "n_concordant": 12,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "site-base-quality",
+      "accepted": false,
+      "reason": "A2 failed against the current set",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "snv_pseudo_dnms: n_concordant(786) < ref(787)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": -1,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            -7.0,
+            4.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 3,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            7.0
+          ],
+          "delta_discordant": 0,
+          "gain": true
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [
+        "snv_pseudo_dnms"
+      ],
+      "is_safety_switch": false,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 787,
+          "n_concordant": 786,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 435,
+          "n_missing": 0,
+          "discordance_rate": 0.001271
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 64,
+          "n_concordant": 63,
+          "n_discordant": 1,
+          "n_ambiguous": 5,
+          "n_unphased": 48,
+          "n_missing": 0,
+          "discordance_rate": 0.015625
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "overlapping-pairs",
+      "accepted": false,
+      "reason": "no qualifying gain",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 7,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            20.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 3,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -2.0,
+            10.0
+          ],
+          "delta_discordant": -1,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": false,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 795,
+          "n_concordant": 794,
+          "n_discordant": 1,
+          "n_ambiguous": 38,
+          "n_unphased": 429,
+          "n_missing": 0,
+          "discordance_rate": 0.001258
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 63,
+          "n_concordant": 63,
+          "n_discordant": 0,
+          "n_ambiguous": 5,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "multisnp-allele-check",
+      "accepted": false,
+      "reason": "A2 failed against the current set",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "sv_events: min(n_phased)=13<100 and n_discordant(1) > ref(0)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 17,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            50.0
+          ],
+          "delta_discordant": 0,
+          "gain": true
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            3.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            3.0
+          ],
+          "delta_discordant": 1,
+          "gain": false
+        }
+      },
+      "worse_strata": [
+        "sv_events"
+      ],
+      "is_safety_switch": false,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 805,
+          "n_concordant": 804,
+          "n_discordant": 1,
+          "n_ambiguous": 23,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001242
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 62,
+          "n_concordant": 61,
+          "n_discordant": 1,
+          "n_ambiguous": 6,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016129
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 14,
+          "n_concordant": 13,
+          "n_discordant": 1,
+          "n_ambiguous": 0,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.071429
+        }
+      }
+    },
+    {
+      "switch": "template-chaining",
+      "accepted": false,
+      "reason": "no qualifying gain",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 15,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            -1.0,
+            42.025
+          ],
+          "delta_discordant": -1,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            5.0
+          ],
+          "delta_discordant": -1,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            3.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": false,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 802,
+          "n_concordant": 802,
+          "n_discordant": 0,
+          "n_ambiguous": 27,
+          "n_unphased": 433,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 61,
+          "n_discordant": 0,
+          "n_ambiguous": 8,
+          "n_unphased": 48,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 0,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "indel-cigar",
+      "accepted": true,
+      "reason": "gain",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 5,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            14.0
+          ],
+          "delta_discordant": -1,
+          "gain": true
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": false,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 65,
+          "n_concordant": 65,
+          "n_discordant": 0,
+          "n_ambiguous": 2,
+          "n_unphased": 50,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "max-reads",
+      "accepted": true,
+      "reason": "safety switch, no stratum worse",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": true,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "switch": "strict-ambig-both",
+      "accepted": false,
+      "reason": "A2 failed against the current set",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": false,
+        "failures": [
+          "sv_events: n_concordant(12) < ref(13)"
+        ],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            0.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": -1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            0.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [
+        "sv_events"
+      ],
+      "is_safety_switch": true,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 12,
+          "n_concordant": 12,
+          "n_discordant": 0,
+          "n_ambiguous": 2,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    }
+  ],
+  "chaining_variants_descriptive": {
+    "template-chaining|bridge_min_mapq=min_map_qual(1)": {
+      "switch": "template-chaining",
+      "accepted": false,
+      "reason": "no qualifying gain",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 15,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            -1.0,
+            42.025
+          ],
+          "delta_discordant": -1,
+          "gain": false
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 1,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            5.0
+          ],
+          "delta_discordant": -1,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            3.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": false,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 802,
+          "n_concordant": 802,
+          "n_discordant": 0,
+          "n_ambiguous": 27,
+          "n_unphased": 433,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 61,
+          "n_discordant": 0,
+          "n_ambiguous": 8,
+          "n_unphased": 48,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 0,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      },
+      "params": {
+        "bridge_min_mapq": 1
+      }
+    },
+    "template-chaining|chain_min_support=1,chain_max_hops=2": {
+      "switch": "template-chaining",
+      "accepted": true,
+      "reason": "gain",
+      "a2": {
+        "gate": "A2-vs-current",
+        "split": "tune",
+        "passed": true,
+        "failures": [],
+        "rules_applied": {
+          "snv_pseudo_dnms": "rate",
+          "indel_pseudo_dnms": "count",
+          "sv_events": "count"
+        }
+      },
+      "per_stratum": {
+        "snv_pseudo_dnms": {
+          "delta_concordant": 17,
+          "threshold": 8,
+          "bootstrap_ci95": [
+            1.0,
+            46.0
+          ],
+          "delta_discordant": -1,
+          "gain": true
+        },
+        "indel_pseudo_dnms": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -4.0,
+            4.0
+          ],
+          "delta_discordant": -1,
+          "gain": false
+        },
+        "sv_events": {
+          "delta_concordant": 0,
+          "threshold": 2,
+          "bootstrap_ci95": [
+            -3.0,
+            3.0
+          ],
+          "delta_discordant": 0,
+          "gain": false
+        }
+      },
+      "worse_strata": [],
+      "is_safety_switch": false,
+      "counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 804,
+          "n_concordant": 804,
+          "n_discordant": 0,
+          "n_ambiguous": 25,
+          "n_unphased": 433,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 60,
+          "n_concordant": 60,
+          "n_discordant": 0,
+          "n_ambiguous": 8,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 0,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      },
+      "params": {
+        "chain_min_support": 1,
+        "chain_max_hops": 2
+      }
+    }
+  },
+  "configs_evaluated": [
+    {
+      "heuristics": [],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "fragment-length"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 787,
+          "n_concordant": 786,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 435,
+          "n_missing": 0,
+          "discordance_rate": 0.001271
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 14,
+          "n_concordant": 14,
+          "n_discordant": 0,
+          "n_ambiguous": 0,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cigar-qc"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cigar-qc",
+        "sv-banned-reads"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cigar-qc",
+        "primary-mate"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cigar-qc",
+        "primary-mate",
+        "sv-pair-model"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 15,
+          "n_concordant": 15,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 2,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cigar-qc",
+        "primary-mate",
+        "sv-site-windows"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 12,
+          "n_concordant": 12,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cigar-qc",
+        "cnv-kid-quality",
+        "primary-mate"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cigar-qc",
+        "het-site-kid-quality",
+        "primary-mate"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 787,
+          "n_concordant": 786,
+          "n_discordant": 1,
+          "n_ambiguous": 42,
+          "n_unphased": 433,
+          "n_missing": 0,
+          "discordance_rate": 0.001271
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 62,
+          "n_concordant": 61,
+          "n_discordant": 1,
+          "n_ambiguous": 6,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016129
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 12,
+          "n_concordant": 12,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cigar-qc",
+        "primary-mate",
+        "site-base-quality"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 787,
+          "n_concordant": 786,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 435,
+          "n_missing": 0,
+          "discordance_rate": 0.001271
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 64,
+          "n_concordant": 63,
+          "n_discordant": 1,
+          "n_ambiguous": 5,
+          "n_unphased": 48,
+          "n_missing": 0,
+          "discordance_rate": 0.015625
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cigar-qc",
+        "overlapping-pairs",
+        "primary-mate"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 795,
+          "n_concordant": 794,
+          "n_discordant": 1,
+          "n_ambiguous": 38,
+          "n_unphased": 429,
+          "n_missing": 0,
+          "discordance_rate": 0.001258
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 63,
+          "n_concordant": 63,
+          "n_discordant": 0,
+          "n_ambiguous": 5,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cigar-qc",
+        "multisnp-allele-check",
+        "primary-mate"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 805,
+          "n_concordant": 804,
+          "n_discordant": 1,
+          "n_ambiguous": 23,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001242
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 62,
+          "n_concordant": 61,
+          "n_discordant": 1,
+          "n_ambiguous": 6,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016129
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 14,
+          "n_concordant": 13,
+          "n_discordant": 1,
+          "n_ambiguous": 0,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.071429
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cigar-qc",
+        "primary-mate",
+        "template-chaining"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 802,
+          "n_concordant": 802,
+          "n_discordant": 0,
+          "n_ambiguous": 27,
+          "n_unphased": 433,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 61,
+          "n_discordant": 0,
+          "n_ambiguous": 8,
+          "n_unphased": 48,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 0,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cigar-qc",
+        "indel-cigar",
+        "primary-mate"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 65,
+          "n_concordant": 65,
+          "n_discordant": 0,
+          "n_ambiguous": 2,
+          "n_unphased": 50,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cigar-qc",
+        "indel-cigar",
+        "max-reads",
+        "primary-mate"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 65,
+          "n_concordant": 65,
+          "n_discordant": 0,
+          "n_ambiguous": 2,
+          "n_unphased": 50,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cigar-qc",
+        "indel-cigar",
+        "max-reads",
+        "primary-mate",
+        "strict-ambig-both"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 65,
+          "n_concordant": 65,
+          "n_discordant": 0,
+          "n_ambiguous": 2,
+          "n_unphased": 50,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 12,
+          "n_concordant": 12,
+          "n_discordant": 0,
+          "n_ambiguous": 2,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "sv-banned-reads"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "primary-mate"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "sv-pair-model"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 15,
+          "n_concordant": 15,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 2,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "sv-site-windows"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 12,
+          "n_concordant": 12,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "cnv-kid-quality"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "het-site-kid-quality"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 787,
+          "n_concordant": 786,
+          "n_discordant": 1,
+          "n_ambiguous": 42,
+          "n_unphased": 433,
+          "n_missing": 0,
+          "discordance_rate": 0.001271
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 62,
+          "n_concordant": 61,
+          "n_discordant": 1,
+          "n_ambiguous": 6,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016129
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 12,
+          "n_concordant": 12,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "site-base-quality"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 787,
+          "n_concordant": 786,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 435,
+          "n_missing": 0,
+          "discordance_rate": 0.001271
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 64,
+          "n_concordant": 63,
+          "n_discordant": 1,
+          "n_ambiguous": 5,
+          "n_unphased": 48,
+          "n_missing": 0,
+          "discordance_rate": 0.015625
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "overlapping-pairs"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 795,
+          "n_concordant": 794,
+          "n_discordant": 1,
+          "n_ambiguous": 38,
+          "n_unphased": 429,
+          "n_missing": 0,
+          "discordance_rate": 0.001258
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 63,
+          "n_concordant": 63,
+          "n_discordant": 0,
+          "n_ambiguous": 5,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "multisnp-allele-check"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 805,
+          "n_concordant": 804,
+          "n_discordant": 1,
+          "n_ambiguous": 23,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001242
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 62,
+          "n_concordant": 61,
+          "n_discordant": 1,
+          "n_ambiguous": 6,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016129
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 14,
+          "n_concordant": 13,
+          "n_discordant": 1,
+          "n_ambiguous": 0,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.071429
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "template-chaining"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 802,
+          "n_concordant": 802,
+          "n_discordant": 0,
+          "n_ambiguous": 27,
+          "n_unphased": 433,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 61,
+          "n_discordant": 0,
+          "n_ambiguous": 8,
+          "n_unphased": 48,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 0,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "indel-cigar"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 65,
+          "n_concordant": 65,
+          "n_discordant": 0,
+          "n_ambiguous": 2,
+          "n_unphased": 50,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "max-reads"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "strict-ambig-both"
+      ],
+      "params": {},
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 788,
+          "n_concordant": 787,
+          "n_discordant": 1,
+          "n_ambiguous": 40,
+          "n_unphased": 434,
+          "n_missing": 0,
+          "discordance_rate": 0.001269
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 60,
+          "n_discordant": 1,
+          "n_ambiguous": 7,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.016393
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 12,
+          "n_concordant": 12,
+          "n_discordant": 0,
+          "n_ambiguous": 2,
+          "n_unphased": 4,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "template-chaining"
+      ],
+      "params": {
+        "bridge_min_mapq": 1
+      },
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 802,
+          "n_concordant": 802,
+          "n_discordant": 0,
+          "n_ambiguous": 27,
+          "n_unphased": 433,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 61,
+          "n_concordant": 61,
+          "n_discordant": 0,
+          "n_ambiguous": 8,
+          "n_unphased": 48,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 0,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    },
+    {
+      "heuristics": [
+        "template-chaining"
+      ],
+      "params": {
+        "chain_min_support": 1,
+        "chain_max_hops": 2
+      },
+      "tune_counts": {
+        "snv_pseudo_dnms": {
+          "n_total": 1262,
+          "n_phased": 804,
+          "n_concordant": 804,
+          "n_discordant": 0,
+          "n_ambiguous": 25,
+          "n_unphased": 433,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 117,
+          "n_phased": 60,
+          "n_concordant": 60,
+          "n_discordant": 0,
+          "n_ambiguous": 8,
+          "n_unphased": 49,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        },
+        "sv_events": {
+          "n_total": 18,
+          "n_phased": 13,
+          "n_concordant": 13,
+          "n_discordant": 0,
+          "n_ambiguous": 0,
+          "n_unphased": 5,
+          "n_missing": 0,
+          "discordance_rate": 0.0
+        }
+      }
+    }
+  ],
+  "meta": {
+    "utc": "2026-11-29T12:45:15+00:00",
+    "splits_computed": [
+      "tune"
+    ],
+    "inputs": {
+      "n_tune_pseudo_dnms": 1379,
+      "n_tune_sv_rows": 24,
+      "pseudo_shards": 8
+    },
+    "truth_manifest_sha256": "110d963b3c0b1869df19c6018f4e0344ae3deb5afebbb1979ae917ced62ff84c",
+    "step5_reference_sha256": "89e31c5e9caa02d77fbf93007a3fcf6b57a1af3508046db27cb3d76c7590139b",
+    "python_executable": "python",
+    "python": "3.12.8",
+    "provenance": {
+      "unfazed_version": "1.0.3",
+      "unfazed_source_sha256": "ce583804c013da9c157041dde3d16df53f39e7a3eb06d3b1709e856650e6c7a6",
+      "git_commit": "c8c5bf7a9d52838d0d1d54cab5a937f7962e762a",
+      "unfazed_dir_dirty": true,
+      "python": "3.12.8",
+      "pysam": "0.22.1",
+      "cyvcf2": "0.31.0",
+      "numpy": "1.26.4",
+      "platform": "macOS-27.2.1-arm64-arm-64bit"
+    },
+    "threads_per_job": 1,
+    "jobs": 9
+  }
+}

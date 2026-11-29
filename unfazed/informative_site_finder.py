@@ -27,15 +27,19 @@ _VALID_GTS = (HOM_REF, HET, HOM_ALT)
 
 
 def compute_dnm_tabix_windows(
-    denovo: Dict[str, Any], extra: int, whole_region: bool
+    denovo: Dict[str, Any], extra: int, whole_region: bool, union_windows: bool = False
 ) -> List[Tuple[int, int]]:
-    """Compute 1-based closed tabix windows matching legacy get_position (including :32 quirk)."""
+    """Compute 1-based closed tabix windows matching legacy get_position (including :32 quirk).
+
+    ``union_windows`` (sv-site-windows heuristic) always adds the end window, so
+    an SV shorter than ``extra`` still gets sites beyond its right breakpoint.
+    """
     start = int(denovo["start"])
     end = int(denovo["end"])
     if whole_region:
         return [clamp_tabix_interval(start - extra, end + extra)]
     windows = [clamp_tabix_interval(start - extra, start + extra)]
-    if (end - start) > extra:
+    if (end - start) > extra or (union_windows and end > start):
         windows.append(clamp_tabix_interval(end - extra, end + extra))
     return windows
 
@@ -94,6 +98,7 @@ def get_kid_allele(
     dad_idx,
     mom_idx,
     config: PhasingConfig,
+    gt_quals=None,
 ):
     kid_rd = int(ref_depths[kid_idx])
     kid_ad = int(alt_depths[kid_idx])
@@ -101,7 +106,22 @@ def get_kid_allele(
         return None
     kid_tot = kid_rd + kid_ad
 
+    # cnv-kid-quality: the kid's genotype must be confident (GQ >= min_gt_qual) at
+    # CNV sites, and for DEL its allele balance must fit the called homozygote.
+    kid_quality = config.heuristic_enabled("cnv-kid-quality")
+    if kid_quality and denovo["vartype"] in ("DEL", "DUP"):
+        gq = gt_quals[kid_idx] if gt_quals is not None else None
+        if gq is None or gq < 0 or gq < config.min_gt_qual:
+            return None
+
     if (denovo["vartype"] == "DEL") and kid_tot > 4:
+        if kid_quality:
+            ab = kid_ad / float(kid_tot)
+            lo, hi = (
+                config.ab_homalt if genotypes[kid_idx] == HOM_ALT else config.ab_homref
+            )
+            if genotypes[kid_idx] in (HOM_ALT, HOM_REF) and not (lo <= ab <= hi):
+                return None
         if genotypes[kid_idx] == HOM_ALT:
             return "ref_parent"
         elif genotypes[kid_idx] == HOM_REF:
@@ -233,6 +253,8 @@ class _DnmTarget:
     dad_id: str
     mom_id: str
     legacy_male_x_skip: bool
+    # sv-site-windows: DEL read-backed pass drops sites strictly inside (start, end).
+    exclude_interior: bool = False
 
 
 # Skip reasons recorded by the site finder itself. Phasers do not add a
@@ -278,6 +300,8 @@ def _sweep_cluster_batch(
     )
     batch_cands: Dict[int, List[Dict[str, Any]]] = {}
     batch_hets: Dict[int, List[Dict[str, Any]]] = {}
+    het_kid_quality = cfg.heuristic_enabled("het-site-kid-quality")
+    mendelian_het_filter = cfg.heuristic_enabled("template-chaining")
     # (kid, dad, mom) column indices in THIS handle, resolved once per target.
     trio_idx: Dict[int, Tuple[int, int, int]] = {}
 
@@ -335,6 +359,8 @@ def _sweep_cluster_batch(
                             continue
                         if tgt.exclude_self_span and (tgt.start <= pos0 < tgt.end):
                             continue
+                        if tgt.exclude_interior and (tgt.start < pos0 < tgt.end):
+                            continue
                         matched_targets.append(tgt)
 
                 if not matched_targets:
@@ -351,10 +377,26 @@ def _sweep_cluster_batch(
                     kid_gt = genotypes[t_idx[0]]
                     dad_gt = genotypes[t_idx[1]]
                     mom_gt = genotypes[t_idx[2]]
-                    if dad_gt not in _VALID_GTS or mom_gt not in _VALID_GTS:
+                    parents_valid = dad_gt in _VALID_GTS and mom_gt in _VALID_GTS
+                    if not parents_valid:
+                        # het-site-kid-quality: bridge-only het sites no longer
+                        # need parental genotypes; candidates still do.
+                        if het_kid_quality and kid_gt == HET:
+                            eligible.append(
+                                (tgt, t_idx, kid_gt, dad_gt, mom_gt, True, False)
+                            )
                         continue
 
                     want_het = kid_gt == HET
+                    if (
+                        want_het
+                        and mendelian_het_filter
+                        and dad_gt == mom_gt
+                        and dad_gt in (HOM_REF, HOM_ALT)
+                    ):
+                        # template-chaining: a HET kid of two identical homozygous
+                        # parents violates Mendelian inheritance; not a bridge site.
+                        want_het = False
                     if dad_gt != mom_gt:
                         if whole_region and tgt.has_vartype:
                             want_cand = (
@@ -395,6 +437,20 @@ def _sweep_cluster_batch(
                     want_cand,
                 ) in eligible:
                     active_key = tgt.variant_key
+                    if het_kid_quality:
+                        if want_het and is_high_quality_site(
+                            kid_idx, ref_depths, alt_depths, genotypes, gt_quals, cfg
+                        ):
+                            batch_hets.setdefault(tgt.idx, []).append(
+                                {
+                                    "pos": pos0,
+                                    "ref_allele": ref_allele,
+                                    "alt_allele": alt_allele,
+                                }
+                            )
+                        if not want_cand:
+                            continue
+                        want_het = False
                     if not (
                         is_high_quality_site(
                             dad_idx, ref_depths, alt_depths, genotypes, gt_quals, cfg
@@ -425,6 +481,7 @@ def _sweep_cluster_batch(
                                 dad_idx,
                                 mom_idx,
                                 cfg,
+                                gt_quals=gt_quals,
                             )
                             if not kid_allele:
                                 continue
@@ -570,7 +627,13 @@ def _sweep_informative_sites(
                     skip_recorder.record("unresolvable_sites_contig", variant_key=vkey)
                 continue
 
-            raw_ivs = compute_dnm_tabix_windows(denovo, eff_search_dist, whole_region)
+            vt_up = str(denovo.get("vartype", "")).upper()
+            sv_windows = cfg.heuristic_enabled("sv-site-windows") and (
+                "vartype" in denovo and vt_up not in SNV_TYPES
+            )
+            raw_ivs = compute_dnm_tabix_windows(
+                denovo, eff_search_dist, whole_region, union_windows=sv_windows
+            )
             if len(raw_ivs) == 2 and raw_ivs[1][0] <= raw_ivs[0][1]:
                 dnm_ivs = [(raw_ivs[0][0], max(raw_ivs[0][1], raw_ivs[1][1]))]
             else:
@@ -601,6 +664,10 @@ def _sweep_informative_sites(
                 legacy_male_x_skip=(
                     (not cfg.fix_enabled("fix-io-gt"))
                     and (pedigrees[kid_id]["sex"] == SEX_KEY["male"])
+                ),
+                # Read pass only: the CNV (whole-region) pass needs interior sites.
+                exclude_interior=(
+                    sv_windows and not whole_region and vt_str.upper() == "DEL"
                 ),
             )
             chrom_list = intervals_by_chrom.setdefault(resolved_chrom, [])

@@ -435,8 +435,13 @@ def summarize_record(
 
     ambig = False
     other_parent = None
+    # strict-ambig-both: an unambiguous modality paired with an AMBIGUOUS one is
+    # reported as AMBIGUOUS_BOTH; paired with no evidence (NONE) it still stands.
+    strict = config is not None and config.heuristic_enabled("strict-ambig-both")
 
-    if rb_state in ("DAD", "MOM") and ab_state in ("NONE", "AMBIG"):
+    if rb_state in ("DAD", "MOM") and (
+        ab_state == "NONE" or (ab_state == "AMBIG" and not strict)
+    ):
         # Unambiguous read-backed alone (or paired with ambiguous allele-balance)
         if rb_state == "DAD":
             origin_parent, other_parent = dad, mom
@@ -452,7 +457,9 @@ def summarize_record(
             other_parent_reads = _dedup_reads(rb_dad_reads)
         evidence_count = len(origin_parent_sites)
         evidence_types = ["READBACKED"]
-    elif ab_state in ("DAD", "MOM") and rb_state in ("NONE", "AMBIG"):
+    elif ab_state in ("DAD", "MOM") and (
+        rb_state == "NONE" or (rb_state == "AMBIG" and not strict)
+    ):
         # Unambiguous allele-balance alone (or paired with ambiguous read-backed)
         if ab_state == "DAD":
             origin_parent, other_parent = dad, mom
