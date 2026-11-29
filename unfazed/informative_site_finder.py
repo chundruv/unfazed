@@ -2,10 +2,8 @@
 from __future__ import print_function
 
 import sys
-from concurrent.futures import ThreadPoolExecutor, wait
+from concurrent.futures import wait
 from typing import Optional
-
-from cyvcf2 import VCF
 
 from .utils import (
     HET,
@@ -15,8 +13,6 @@ from .utils import (
     ContigResolver,
     PhasingConfig,
     ThreadLocalWorkerPool,
-    WorkerContext,
-    get_prefix,
     grch37_par1,
     grch37_par2,
     grch38_par1,
@@ -237,15 +233,16 @@ def find(
 
     owns_pool = worker_pool is None
     pool = worker_pool if worker_pool is not None else ThreadLocalWorkerPool()
+    sites_path = cfg.sites or str(vcf_name)
     try:
-        if len(dnms) >= multithread_proc_min:
+        if len(dnms) >= cfg.multiread_proc_min:
             return find_many(
                 dnms,
                 pedigrees,
-                vcf_name,
-                search_dist,
-                threads,
-                build,
+                sites_path,
+                cfg.search_dist,
+                cfg.threads,
+                cfg.build,
                 whole_region=whole_region,
                 config=cfg,
                 worker_pool=pool,
@@ -253,9 +250,9 @@ def find(
         elif len(dnms) <= 0:
             return
 
-        vcf, sample_dict, resolver = pool.get_context().get_vcf_with_meta(vcf_name)
+        vcf, sample_dict, resolver = pool.get_context().get_vcf_with_meta(sites_path)
         for i, denovo in enumerate(dnms):
-            if autophaseable(denovo, pedigrees, build):
+            if autophaseable(denovo, pedigrees, cfg.build):
                 continue
             kid_id = denovo["kid"]
             dad_id = pedigrees[denovo["kid"]]["dad"]
@@ -276,7 +273,7 @@ def find(
             candidate_sites = []
             het_sites = []
             for variant in get_position(
-                vcf, denovo, search_dist, whole_region, resolver=resolver
+                vcf, denovo, cfg.search_dist, whole_region, resolver=resolver
             ):
                 if (
                     len(variant.ALT) != 1
@@ -679,6 +676,10 @@ def find_many(
     )
     owns_pool = worker_pool is None
     pool = worker_pool if worker_pool is not None else ThreadLocalWorkerPool()
+    sites_path = cfg.sites or str(vcf_name)
+    eff_search_dist = int(search_dist) if config is None else (
+        int(search_dist) if whole_region and int(search_dist) == 0 else cfg.search_dist
+    )
 
     try:
         (
@@ -687,23 +688,23 @@ def find_many(
             chrom_ranges,
             dnms_autophase,
             dnms,
-        ) = create_lookups(dnms, pedigrees, build)
+        ) = create_lookups(dnms, pedigrees, cfg.build)
         chroms = sorted({dnm["chrom"] for dnm in dnms})
 
-        if threads != 1:
-            with ThreadPoolExecutor(threads) as executor:
+        if cfg.threads != 1 and chroms:
+            with pool.executor_scope(cfg.threads) as executor:
                 futures = [
                     executor.submit(
                         multithread_find_many,
-                        vcf_name,
+                        sites_path,
                         chrom,
                         chrom_ranges[chrom],
                         samples_by_location,
                         vars_by_sample,
-                        search_dist,
+                        eff_search_dist,
                         pedigrees,
                         whole_region,
-                        build,
+                        cfg.build,
                         cfg,
                         pool,
                     )
@@ -713,15 +714,15 @@ def find_many(
         else:
             for chrom in chroms:
                 multithread_find_many(
-                    vcf_name,
+                    sites_path,
                     chrom,
                     chrom_ranges[chrom],
                     samples_by_location,
                     vars_by_sample,
-                    search_dist,
+                    eff_search_dist,
                     pedigrees,
                     whole_region,
-                    build,
+                    cfg.build,
                     cfg,
                     pool,
                 )

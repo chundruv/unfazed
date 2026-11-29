@@ -1,7 +1,7 @@
 #! /usr/bin/env python
 # Python 2/3 compatibility
 import sys
-from typing import Optional
+from typing import Callable, Dict, Optional
 
 import numpy as np
 import pysam
@@ -11,6 +11,7 @@ from .utils import (
     CIGAR_MAP,
     ContigResolver,
     PhasingConfig,
+    ThreadLocalWorkerPool,
     WorkerContext,
     clamp_bam_interval,
 )
@@ -19,9 +20,14 @@ from .utils import (
 def estimate_concordant_insert_len(
     bamfile, insert_size_max_sample, stdevs, readlen=151
 ):
-    reset_fn = getattr(bamfile, "reset", None)
-    if callable(reset_fn):
-        reset_fn()
+    is_cram = bool(getattr(bamfile, "is_cram", False))
+    if not is_cram:
+        reset_fn = getattr(bamfile, "reset", None)
+        if callable(reset_fn):
+            try:
+                reset_fn()
+            except NotImplementedError:
+                is_cram = True
 
     insert_sizes = []
     for i, read in enumerate(bamfile):
@@ -29,6 +35,12 @@ def estimate_concordant_insert_len(
         insert_sizes.append(insert)
         if i >= insert_size_max_sample:
             break
+    if not insert_sizes and is_cram and callable(getattr(bamfile, "fetch", None)):
+        for i, read in enumerate(bamfile.fetch()):
+            insert = abs(read.tlen - (readlen * 2))
+            insert_sizes.append(insert)
+            if i >= insert_size_max_sample:
+                break
     if not insert_sizes:
         return 0.0
     insert_sizes = np.array(insert_sizes)
@@ -39,6 +51,46 @@ def estimate_concordant_insert_len(
     stdev = np.std(insert_sizes)
     concordant_size = frag_len + (stdev * stdevs)
     return concordant_size
+
+
+def compute_concordant_upper_lens(
+    dnms,
+    pedigrees,
+    config: PhasingConfig,
+    worker_pool: ThreadLocalWorkerPool,
+    is_autophaseable_fn: Callable,
+    concordant_upper_lens: Optional[Dict[str, float]] = None,
+) -> Dict[str, float]:
+    if concordant_upper_lens is not None:
+        return concordant_upper_lens
+    active_bams = {}
+    for d in dnms:
+        if d.get("bam") and not is_autophaseable_fn(d, pedigrees, config.build):
+            active_bams[d["bam"]] = d.get("cram_ref")
+    upper_lens: Dict[str, float] = {}
+    if not active_bams:
+        return upper_lens
+    if config.threads == 1:
+        ctx = worker_pool.get_context()
+        for bam_path in sorted(active_bams):
+            bamfile = ctx.get_alignment(bam_path, active_bams[bam_path])
+            upper_lens[bam_path] = estimate_concordant_insert_len(
+                bamfile,
+                config.insert_size_max_sample,
+                config.stdevs,
+                readlen=config.readlen,
+            )
+    else:
+        with WorkerContext() as coord_ctx:
+            for bam_path in sorted(active_bams):
+                bamfile = coord_ctx.get_alignment(bam_path, active_bams[bam_path])
+                upper_lens[bam_path] = estimate_concordant_insert_len(
+                    bamfile,
+                    config.insert_size_max_sample,
+                    config.stdevs,
+                    readlen=config.readlen,
+                )
+    return upper_lens
 
 
 def goodread(read, discordant=False, min_mapq=1, min_base_qual=20):
@@ -193,63 +245,64 @@ def group_reads_by_haplotype(
     """
     resolver = contig_resolver or ContigResolver.from_alignment(bamfile)
     resolved_chrom = resolver.resolve(region["chrom"])
+    if het_sites and resolved_chrom is None:
+        raise ValueError(f"invalid contig `{region['chrom']}`")
 
     fetched_reads = {}
     read_sites = {}
     site_reads = {}
     het_site = het_sites[-1] if het_sites else None
-    if resolved_chrom is not None:
-        for het_site in het_sites:
-            f_start, f_end = clamp_bam_interval(het_site["pos"], het_site["pos"] + 1)
-            bam_iter = bamfile.fetch(resolved_chrom, f_start, f_end)
+    for het_site in het_sites:
+        f_start, f_end = clamp_bam_interval(het_site["pos"], het_site["pos"] + 1)
+        bam_iter = bamfile.fetch(resolved_chrom, f_start, f_end)
 
-            for i, read in enumerate(bam_iter):
-                if i > extended_rb_read_goal:
+        for i, read in enumerate(bam_iter):
+            if i > extended_rb_read_goal:
+                continue
+            insert_size = abs(read.tlen - (readlen * 2))
+            # if it's a high-quality concordant read we might use it
+            if goodread(
+                read, min_mapq=min_mapq, min_base_qual=min_base_qual
+            ) and (insert_size <= concordant_upper_len):
+                try:
+                    mate = bamfile.mate(read)
+                except ValueError:
                     continue
-                insert_size = abs(read.tlen - (readlen * 2))
-                # if it's a high-quality concordant read we might use it
                 if goodread(
-                    read, min_mapq=min_mapq, min_base_qual=min_base_qual
-                ) and (insert_size <= concordant_upper_len):
-                    try:
-                        mate = bamfile.mate(read)
-                    except ValueError:
+                    mate, min_mapq=min_mapq, min_base_qual=min_base_qual
+                ):
+                    mismatch_count = 0
+                    for tup in read.cigartuples:
+                        operation = CIGAR_MAP[tup[0]]
+                        if operation not in ["M", "="]:
+                            mismatch_count += 1
+                    if mismatch_count > 5:
                         continue
-                    if goodread(
-                        mate, min_mapq=min_mapq, min_base_qual=min_base_qual
+
+                    ref_positions = read.get_reference_positions(full_length=True)
+                    mate_ref_positions = mate.get_reference_positions(
+                        full_length=True
+                    )
+                    if (ref_positions.count(None) > 5) or (
+                        mate_ref_positions.count(None) > 5
                     ):
-                        mismatch_count = 0
-                        for tup in read.cigartuples:
-                            operation = CIGAR_MAP[tup[0]]
-                            if operation not in ["M", "="]:
-                                mismatch_count += 1
-                        if mismatch_count > 5:
-                            continue
+                        continue
 
-                        ref_positions = read.get_reference_positions(full_length=True)
-                        mate_ref_positions = mate.get_reference_positions(
-                            full_length=True
-                        )
-                        if (ref_positions.count(None) > 5) or (
-                            mate_ref_positions.count(None) > 5
-                        ):
-                            continue
+                    read_coords = [read.reference_start, read.reference_end]
+                    mate_coords = [mate.reference_start, mate.reference_end]
+                    if (
+                        mate_coords[0] <= read_coords[0] <= mate_coords[1]
+                        or mate_coords[0] <= read_coords[1] <= mate_coords[1]
+                    ):
+                        continue
+                    if read.query_name not in read_sites:
+                        read_sites[read.query_name] = []
+                    if het_site["pos"] not in site_reads:
+                        site_reads[het_site["pos"]] = []
 
-                        read_coords = [read.reference_start, read.reference_end]
-                        mate_coords = [mate.reference_start, mate.reference_end]
-                        if (
-                            mate_coords[0] <= read_coords[0] <= mate_coords[1]
-                            or mate_coords[0] <= read_coords[1] <= mate_coords[1]
-                        ):
-                            continue
-                        if read.query_name not in read_sites:
-                            read_sites[read.query_name] = []
-                        if het_site["pos"] not in site_reads:
-                            site_reads[het_site["pos"]] = []
-
-                        read_sites[read.query_name].append(het_site)
-                        site_reads[het_site["pos"]].append(read.query_name)
-                        fetched_reads[read.query_name] = [read, mate]
+                    read_sites[read.query_name].append(het_site)
+                    site_reads[het_site["pos"]].append(read.query_name)
+                    fetched_reads[read.query_name] = [read, mate]
 
     grouped_readsets = {"ref": set(), "alt": set()}
     new_reads = {"alt": [], "ref": []}
@@ -419,10 +472,15 @@ def collect_reads_snv(
         informative_reads = {"alt": supporting_reads, "ref": []}
         resolved_chrom = resolver.resolve(region["chrom"])
         if resolved_chrom is None:
-            return informative_reads, concordant_upper_len
+            raise ValueError(f"invalid contig `{region['chrom']}`")
 
         position = int(region["start"])
-        f_start, f_end = clamp_bam_interval(position - 1, position + 1)
+        exact_contig = (not resolver.has_header_contigs) or (
+            str(region["chrom"]) in resolver.exact
+        )
+        fix_io = config.fix_enabled("fix-io-gt") if config is not None else False
+        win_start = position - 1 if (exact_contig or fix_io) else position
+        f_start, f_end = clamp_bam_interval(win_start, position + 1)
         bam_iter = bamfile.fetch(resolved_chrom, f_start, f_end)
         for read in bam_iter:
             insert_size = abs(read.tlen - (readlen * 2))
@@ -540,7 +598,7 @@ def collect_reads_sv(
 
         resolved_chrom = resolver.resolve(region["chrom"])
         if resolved_chrom is None:
-            return {"alt": [], "ref": []}, concordant_upper_len
+            raise ValueError(f"invalid contig `{region['chrom']}`")
 
         supporting_reads = []
         banned_reads = []

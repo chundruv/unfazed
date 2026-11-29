@@ -1,7 +1,7 @@
 #! /usr/bin/env python
 from __future__ import print_function
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import wait
 import sys
 from typing import Dict, Optional
 
@@ -13,7 +13,6 @@ from .utils import (
     SEX_KEY,
     PhasingConfig,
     ThreadLocalWorkerPool,
-    WorkerContext,
     grch37_par1,
     grch37_par2,
     grch38_par1,
@@ -214,45 +213,6 @@ def multithread_read_phasing(
             pool.close_all()
 
 
-def _ensure_sv_concordant_upper_lens(
-    dnms,
-    pedigrees,
-    config: PhasingConfig,
-    worker_pool: ThreadLocalWorkerPool,
-    concordant_upper_lens: Optional[Dict[str, float]],
-) -> Dict[str, float]:
-    if concordant_upper_lens is not None:
-        return concordant_upper_lens
-    active_bams = {}
-    for d in dnms:
-        if d.get("bam") and not autophaseable(d, pedigrees, config.build):
-            active_bams[d["bam"]] = d.get("cram_ref")
-    out: Dict[str, float] = {}
-    if not active_bams:
-        return out
-    if config.threads == 1:
-        ctx = worker_pool.get_context()
-        for bam_path in sorted(active_bams):
-            bamfile = ctx.get_alignment(bam_path, active_bams[bam_path])
-            out[bam_path] = read_collector.estimate_concordant_insert_len(
-                bamfile,
-                config.insert_size_max_sample,
-                config.stdevs,
-                readlen=config.readlen,
-            )
-    else:
-        with WorkerContext() as coord_ctx:
-            for bam_path in sorted(active_bams):
-                bamfile = coord_ctx.get_alignment(bam_path, active_bams[bam_path])
-                out[bam_path] = read_collector.estimate_concordant_insert_len(
-                    bamfile,
-                    config.insert_size_max_sample,
-                    config.stdevs,
-                    readlen=config.readlen,
-                )
-    return out
-
-
 def run_read_phasing(
     dnms,
     pedigrees,
@@ -296,25 +256,31 @@ def run_read_phasing(
     )
     owns_pool = worker_pool is None
     pool = worker_pool if worker_pool is not None else ThreadLocalWorkerPool()
+    sites_path = cfg.sites or str(vcf)
 
     try:
-        upper_lens = _ensure_sv_concordant_upper_lens(
-            dnms, pedigrees, cfg, pool, concordant_upper_lens
+        upper_lens = read_collector.compute_concordant_upper_lens(
+            dnms,
+            pedigrees,
+            cfg,
+            pool,
+            autophaseable,
+            concordant_upper_lens=concordant_upper_lens,
         )
         dnms_with_informative_sites = find(
             dnms,
             pedigrees,
-            vcf,
-            search_dist,
-            threads,
-            build,
-            multiread_proc_min,
+            sites_path,
+            cfg.search_dist,
+            cfg.threads,
+            cfg.build,
+            cfg.multiread_proc_min,
             cfg.quiet,
-            ab_homref,
-            ab_homalt,
-            ab_het,
-            min_gt_qual,
-            min_depth,
+            cfg.ab_homref,
+            cfg.ab_homalt,
+            cfg.ab_het,
+            cfg.min_gt_qual,
+            cfg.min_depth,
             whole_region=False,
             config=cfg,
             worker_pool=pool,
@@ -324,7 +290,7 @@ def run_read_phasing(
         for denovo in dnms_with_informative_sites or []:
             dad_id = pedigrees[denovo["kid"]]["dad"]
             mom_id = pedigrees[denovo["kid"]]["mom"]
-            if autophase(denovo, pedigrees, records, dad_id, mom_id, build):
+            if autophase(denovo, pedigrees, records, dad_id, mom_id, cfg.build):
                 continue
 
             if "candidate_sites" not in denovo or len(denovo["candidate_sites"]) == 0:
@@ -338,8 +304,8 @@ def run_read_phasing(
                 continue
             pending.append((denovo, dad_id, mom_id))
 
-        if threads != 1 and pending:
-            with ThreadPoolExecutor(threads) as executor:
+        if cfg.threads != 1 and pending:
+            with pool.executor_scope(cfg.threads) as executor:
                 futures = [
                     executor.submit(
                         _phase_one_sv_reads,
@@ -352,7 +318,10 @@ def run_read_phasing(
                     )
                     for denovo, dad_id, mom_id in pending
                 ]
+                wait(futures)
                 for fut in futures:
+                    if fut.exception() is not None:
+                        continue
                     res = fut.result()
                     if res is not None:
                         key, record = res
@@ -512,24 +481,26 @@ def run_cnv_phasing(
     )
     owns_pool = worker_pool is None
     pool = worker_pool if worker_pool is not None else ThreadLocalWorkerPool()
+    sites_path = cfg.sites or str(vcf)
+    cnv_cfg = PhasingConfig(**{**cfg.to_dict(), "search_dist": 0})
 
     try:
         dnms_with_informative_sites = find(
             dnms,
             pedigrees,
-            vcf,
+            sites_path,
             0,
-            threads,
-            build,
-            multithread_proc_min,
+            cfg.threads,
+            cfg.build,
+            cfg.multiread_proc_min,
             cfg.quiet,
-            ab_homref,
-            ab_homalt,
-            ab_het,
-            min_gt_qual,
-            min_depth,
+            cfg.ab_homref,
+            cfg.ab_homalt,
+            cfg.ab_het,
+            cfg.min_gt_qual,
+            cfg.min_depth,
             whole_region=True,
-            config=cfg,
+            config=cnv_cfg,
             worker_pool=pool,
         )
         records = {}
@@ -537,7 +508,7 @@ def run_cnv_phasing(
         for denovo in dnms_with_informative_sites or []:
             dad_id = pedigrees[denovo["kid"]]["dad"]
             mom_id = pedigrees[denovo["kid"]]["mom"]
-            if autophase(denovo, pedigrees, records, dad_id, mom_id, build):
+            if autophase(denovo, pedigrees, records, dad_id, mom_id, cfg.build):
                 continue
 
             if denovo["vartype"] not in ["DEL", "DUP"]:
@@ -554,13 +525,16 @@ def run_cnv_phasing(
                 continue
             pending.append((denovo, dad_id, mom_id))
 
-        if threads != 1 and pending:
-            with ThreadPoolExecutor(threads) as executor:
+        if cfg.threads != 1 and pending:
+            with pool.executor_scope(cfg.threads) as executor:
                 futures = [
                     executor.submit(_phase_one_sv_cnv, denovo, dad_id, mom_id)
                     for denovo, dad_id, mom_id in pending
                 ]
+                wait(futures)
                 for fut in futures:
+                    if fut.exception() is not None:
+                        continue
                     res = fut.result()
                     if res is not None:
                         key, record = res
@@ -625,43 +599,48 @@ def phase_svs(
     pool = worker_pool if worker_pool is not None else ThreadLocalWorkerPool()
 
     try:
-        upper_lens = _ensure_sv_concordant_upper_lens(
-            dnms, pedigrees, cfg, pool, concordant_upper_lens
+        upper_lens = read_collector.compute_concordant_upper_lens(
+            dnms,
+            pedigrees,
+            cfg,
+            pool,
+            autophaseable,
+            concordant_upper_lens=concordant_upper_lens,
         )
         cnv_records = run_cnv_phasing(
             dnms,
             pedigrees,
-            sites,
-            threads,
-            build,
-            multiread_proc_min,
-            ab_homref,
-            ab_homalt,
-            ab_het,
-            min_gt_qual,
-            min_depth,
+            cfg.sites or str(sites),
+            cfg.threads,
+            cfg.build,
+            cfg.multiread_proc_min,
+            cfg.ab_homref,
+            cfg.ab_homalt,
+            cfg.ab_het,
+            cfg.min_gt_qual,
+            cfg.min_depth,
             config=cfg,
             worker_pool=pool,
         )
         read_records = run_read_phasing(
             dnms,
             pedigrees,
-            sites,
-            threads,
-            build,
-            no_extended,
-            multiread_proc_min,
-            ab_homref,
-            ab_homalt,
-            ab_het,
-            min_gt_qual,
-            min_depth,
-            search_dist,
-            insert_size_max_sample,
-            stdevs,
-            min_map_qual,
-            readlen,
-            split_error_margin,
+            cfg.sites or str(sites),
+            cfg.threads,
+            cfg.build,
+            cfg.no_extended,
+            cfg.multiread_proc_min,
+            cfg.ab_homref,
+            cfg.ab_homalt,
+            cfg.ab_het,
+            cfg.min_gt_qual,
+            cfg.min_depth,
+            cfg.search_dist,
+            cfg.insert_size_max_sample,
+            cfg.stdevs,
+            cfg.min_map_qual,
+            cfg.readlen,
+            cfg.split_error_margin,
             config=cfg,
             concordant_upper_lens=upper_lens,
             worker_pool=pool,

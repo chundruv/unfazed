@@ -1,4 +1,6 @@
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
+import contextlib
 from dataclasses import dataclass, field
 import os
 import threading
@@ -207,21 +209,39 @@ class PhasingConfig:
         object.__setattr__(self, "ab_homref", _coerce_float_pair(self.ab_homref))
         object.__setattr__(self, "ab_homalt", _coerce_float_pair(self.ab_homalt))
         object.__setattr__(self, "ab_het", _coerce_float_pair(self.ab_het))
-        if not isinstance(self.fixes, FrozenSwitchMap):
+
+        fix_keys = (
+            self.fixes.keys()
+            if isinstance(self.fixes, Mapping)
+            else [k for k, _ in (self.fixes or ())]
+        )
+        unknown_fixes = sorted({str(k) for k in fix_keys} - set(DEFAULT_FIXES))
+        if unknown_fixes:
+            raise ValueError(f"Unknown fix switch(es): {', '.join(unknown_fixes)}")
+        if (
+            not isinstance(self.fixes, FrozenSwitchMap)
+            or set(DEFAULT_FIXES).difference(self.fixes.keys())
+        ):
             object.__setattr__(
                 self, "fixes", FrozenSwitchMap(self.fixes, defaults=DEFAULT_FIXES)
             )
-        elif set(DEFAULT_FIXES).difference(self.fixes.keys()):
-            object.__setattr__(
-                self, "fixes", FrozenSwitchMap(self.fixes, defaults=DEFAULT_FIXES)
+
+        heur_keys = (
+            self.heuristics.keys()
+            if isinstance(self.heuristics, Mapping)
+            else [k for k, _ in (self.heuristics or ())]
+        )
+        unknown_heuristics = sorted(
+            {str(k) for k in heur_keys} - set(DEFAULT_HEURISTICS)
+        )
+        if unknown_heuristics:
+            raise ValueError(
+                f"Unknown heuristic switch(es): {', '.join(unknown_heuristics)}"
             )
-        if not isinstance(self.heuristics, FrozenSwitchMap):
-            object.__setattr__(
-                self,
-                "heuristics",
-                FrozenSwitchMap(self.heuristics, defaults=DEFAULT_HEURISTICS),
-            )
-        elif set(DEFAULT_HEURISTICS).difference(self.heuristics.keys()):
+        if (
+            not isinstance(self.heuristics, FrozenSwitchMap)
+            or set(DEFAULT_HEURISTICS).difference(self.heuristics.keys())
+        ):
             object.__setattr__(
                 self,
                 "heuristics",
@@ -262,10 +282,10 @@ class PhasingConfig:
         )
 
     def fix_enabled(self, name: str) -> bool:
-        return bool(self.fixes.get(name, False))
+        return bool(self.fixes[name])
 
     def heuristic_enabled(self, name: str) -> bool:
-        return bool(self.heuristics.get(name, False))
+        return bool(self.heuristics[name])
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -400,17 +420,12 @@ class ContigResolver:
 
 
 def get_prefix(vcf: Any) -> str:
-    """Header-first chromosome prefix helper retained for backwards compatibility."""
-    seqnames = getattr(vcf, "seqnames", None) or []
-    if seqnames:
-        for name in seqnames:
-            if len(name) > 3 and name[:3].lower() == "chr":
-                return name[:3]
-        return ""
+    """Legacy chromosome prefix helper retained with exact v1.0.3 behavior."""
+    chrom_prefix = ""
     for var in vcf:
-        if len(var.CHROM) >= 3 and var.CHROM[:3].lower() == "chr":
-            return var.CHROM[:3]
-        return ""
+        if "chr" in var.CHROM.lower():
+            chrom_prefix = var.CHROM[:3]
+        return chrom_prefix
     return ""
 
 
@@ -419,6 +434,7 @@ class WorkerContext:
 
     def __init__(self) -> None:
         self.owner_thread_id: int = threading.get_ident()
+        self._closed: bool = False
         self._alignments: Dict[str, Tuple[Any, ContigResolver]] = {}
         self._vcfs: Dict[str, Tuple[Any, Dict[str, int], ContigResolver]] = {}
 
@@ -483,6 +499,7 @@ class WorkerContext:
         return tuple(self._vcfs.keys())
 
     def close(self) -> None:
+        self._closed = True
         for handle, _ in self._alignments.values():
             close_fn = getattr(handle, "close", None)
             if callable(close_fn):
@@ -508,27 +525,57 @@ class WorkerContext:
 
 
 class ThreadLocalWorkerPool:
-    """Registry of thread-local WorkerContext instances with deterministic cleanup."""
+    """Registry of thread-local WorkerContext instances with per-executor reaping."""
 
     def __init__(self) -> None:
         self._local = threading.local()
         self._lock = threading.Lock()
-        self._contexts: List[WorkerContext] = []
+        self._contexts: List[Tuple[threading.Thread, WorkerContext]] = []
 
     def get_context(self) -> WorkerContext:
         ctx = getattr(self._local, "ctx", None)
-        if ctx is None:
+        if ctx is None or ctx._closed:
             ctx = WorkerContext()
             self._local.ctx = ctx
+            cur_thread = threading.current_thread()
             with self._lock:
-                self._contexts.append(ctx)
+                self._contexts.append((cur_thread, ctx))
         return ctx
+
+    def reap_finished_threads(self) -> int:
+        """Close and remove WorkerContexts belonging to threads that have exited."""
+        to_close: List[WorkerContext] = []
+        with self._lock:
+            alive: List[Tuple[threading.Thread, WorkerContext]] = []
+            for thread, ctx in self._contexts:
+                if thread.is_alive():
+                    alive.append((thread, ctx))
+                else:
+                    to_close.append(ctx)
+            self._contexts = alive
+        for ctx in to_close:
+            ctx.close()
+        return len(to_close)
+
+    @contextlib.contextmanager
+    def executor_scope(self, max_workers: int) -> Iterator[ThreadPoolExecutor]:
+        """Run a ThreadPoolExecutor and close all worker contexts when it shuts down."""
+        try:
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                yield executor
+        finally:
+            self.reap_finished_threads()
+
+    @property
+    def active_context_count(self) -> int:
+        with self._lock:
+            return len(self._contexts)
 
     def close_all(self) -> None:
         with self._lock:
-            contexts = list(self._contexts)
+            entries = list(self._contexts)
             self._contexts.clear()
-        for ctx in contexts:
+        for _, ctx in entries:
             ctx.close()
         if hasattr(self._local, "ctx"):
             delattr(self._local, "ctx")

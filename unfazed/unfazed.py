@@ -5,7 +5,6 @@ from glob import glob
 import gzip
 import os
 import sys
-from typing import Dict
 
 import numpy as np
 from cyvcf2 import VCF, Writer
@@ -24,7 +23,6 @@ from .utils import (
     VCF_TYPES,
     PhasingConfig,
     ThreadLocalWorkerPool,
-    WorkerContext,
     sort_site_strings,
     strip_chr,
 )
@@ -536,42 +534,6 @@ def write_bed_output(
                 print(template.format(**record_summary), file=outfile_fh)
 
 
-def _compute_run_concordant_upper_lens(
-    dnms,
-    pedigrees,
-    config: PhasingConfig,
-    worker_pool: ThreadLocalWorkerPool,
-) -> Dict[str, float]:
-    active_bams = {}
-    for d in dnms:
-        if d.get("bam") and not autophaseable(d, pedigrees, config.build):
-            active_bams[d["bam"]] = d.get("cram_ref")
-    upper_lens: Dict[str, float] = {}
-    if not active_bams:
-        return upper_lens
-    if config.threads == 1:
-        ctx = worker_pool.get_context()
-        for bam_path in sorted(active_bams):
-            bamfile = ctx.get_alignment(bam_path, active_bams[bam_path])
-            upper_lens[bam_path] = read_collector.estimate_concordant_insert_len(
-                bamfile,
-                config.insert_size_max_sample,
-                config.stdevs,
-                readlen=config.readlen,
-            )
-    else:
-        with WorkerContext() as coord_ctx:
-            for bam_path in sorted(active_bams):
-                bamfile = coord_ctx.get_alignment(bam_path, active_bams[bam_path])
-                upper_lens[bam_path] = read_collector.estimate_concordant_insert_len(
-                    bamfile,
-                    config.insert_size_max_sample,
-                    config.stdevs,
-                    readlen=config.readlen,
-                )
-    return upper_lens
-
-
 def unfazed(args):
     config = args if isinstance(args, PhasingConfig) else PhasingConfig.from_args(args)
     input_type = ""
@@ -647,8 +609,8 @@ def unfazed(args):
     phased_svs = {}
     phased_snvs = {}
     with ThreadLocalWorkerPool() as worker_pool:
-        concordant_upper_lens = _compute_run_concordant_upper_lens(
-            svs + snvs, pedigrees, config, worker_pool
+        concordant_upper_lens = read_collector.compute_concordant_upper_lens(
+            svs + snvs, pedigrees, config, worker_pool, autophaseable
         )
         if len(svs) > 0:
             phased_svs = phase_svs(
