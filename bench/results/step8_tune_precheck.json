@@ -1,0 +1,107 @@
+{
+  "description": "Step 8 tune-only precheck (no hold-out data computed).",
+  "utc": "2026-11-29T15:55:57+00:00",
+  "selected_switches": [
+    "cigar-qc",
+    "indel-cigar",
+    "max-reads",
+    "primary-mate"
+  ],
+  "shipped_switches": [
+    "cigar-qc",
+    "indel-cigar",
+    "max-reads",
+    "primary-mate"
+  ],
+  "ablation_sha256": "4587be37bbdd9a006ec4dacabba4aab708c720c50df702c650785a16532f780b",
+  "frozen_tune_counts": {
+    "snv_pseudo_dnms": {
+      "n_total": 1262,
+      "n_phased": 788,
+      "n_concordant": 787,
+      "n_discordant": 1,
+      "n_ambiguous": 40,
+      "n_unphased": 434,
+      "n_missing": 0,
+      "discordance_rate": 0.001269
+    },
+    "indel_pseudo_dnms": {
+      "n_total": 117,
+      "n_phased": 65,
+      "n_concordant": 65,
+      "n_discordant": 0,
+      "n_ambiguous": 2,
+      "n_unphased": 50,
+      "n_missing": 0,
+      "discordance_rate": 0.0
+    },
+    "sv_events": {
+      "n_total": 18,
+      "n_phased": 13,
+      "n_concordant": 13,
+      "n_discordant": 0,
+      "n_ambiguous": 1,
+      "n_unphased": 4,
+      "n_missing": 0,
+      "discordance_rate": 0.0
+    }
+  },
+  "ablation_selected_counts": {
+    "snv_pseudo_dnms": {
+      "n_total": 1262,
+      "n_phased": 788,
+      "n_concordant": 787,
+      "n_discordant": 1,
+      "n_ambiguous": 40,
+      "n_unphased": 434,
+      "n_missing": 0,
+      "discordance_rate": 0.001269
+    },
+    "indel_pseudo_dnms": {
+      "n_total": 117,
+      "n_phased": 65,
+      "n_concordant": 65,
+      "n_discordant": 0,
+      "n_ambiguous": 2,
+      "n_unphased": 50,
+      "n_missing": 0,
+      "discordance_rate": 0.0
+    },
+    "sv_events": {
+      "n_total": 18,
+      "n_phased": 13,
+      "n_concordant": 13,
+      "n_discordant": 0,
+      "n_ambiguous": 1,
+      "n_unphased": 4,
+      "n_missing": 0,
+      "discordance_rate": 0.0
+    }
+  },
+  "all_off_step5_parity": {
+    "n_items": 1397,
+    "n_mismatched": 0,
+    "mismatched_item_ids": [],
+    "gated_counts_equal": true,
+    "passed": true
+  },
+  "a2_tune_vs_step5": {
+    "gate": "A2-tune",
+    "split": "tune",
+    "passed": true,
+    "failures": [],
+    "rules_applied": {
+      "snv_pseudo_dnms": "rate",
+      "indel_pseudo_dnms": "count",
+      "sv_events": "count"
+    }
+  },
+  "checks": {
+    "shipped_defaults_equal_ablation_selection": true,
+    "frozen_tune_counts_equal_ablation_selected_counts": true,
+    "all_off_tune_equals_step5": true,
+    "frozen_a2_vs_step5_tune": true
+  },
+  "passed": true,
+  "unfazed_source_sha256": "62ae851072204c185ee6db1bb2145e899a89227027f97346e36898456ae40989"
+}

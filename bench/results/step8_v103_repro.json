@@ -1,0 +1,26 @@
+{
+  "description": "Step 8: v1.0.3 re-run on the full-depth track reproduces the sealed A4 reference.",
+  "legacy_rev": "2d5c57c",
+  "legacy_source_sha256": "c5fa5a7b1898c68ea73572ce8aed3470e688377f43795579170f239beeca3035",
+  "threads": 1,
+  "pythonhashseed": 0,
+  "utc": "2026-11-29T16:30:48+00:00",
+  "holdout_item_outcomes_sha256": "43cd0ab9b03e66319c70a24ceb4c007389159b7ad6dee5144d3f2862f47f9452",
+  "sealed_reference": "bench/results/sealed/v1.0.3_holdout_full.json",
+  "checks": {
+    "holdout_commitment_reproduced": true,
+    "n_holdout_items_equal": true,
+    "holdout_and_all_splits_equal": true,
+    "truth_manifest_equal": true,
+    "tune_item_outcomes_equal": true,
+    "tune_split_equal": true
+  },
+  "passed": true,
+  "environment": {
+    "python": "3.12.8",
+    "pysam": "0.22.1",
+    "cyvcf2": "0.31.0",
+    "numpy": "1.26.4",
+    "platform": "macOS-27.2.1-arm64-arm-64bit"
+  }
+}

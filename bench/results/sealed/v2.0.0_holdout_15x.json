@@ -1,0 +1,1049 @@
+{
+  "track": "downsampled_15x",
+  "exclusion_rules_sha256": "bc287445863aadd15a535d2a50ebc684ede691cc1e91f3f7c1aa3272b45d5fea",
+  "truth_manifest_sha256": "110d963b3c0b1869df19c6018f4e0344ae3deb5afebbb1979ae917ced62ff84c",
+  "n_blocks_total": 81,
+  "n_tune_blocks": 41,
+  "n_holdout_blocks": 40,
+  "row_accounting": {
+    "n_pseudo_vcf_records": 3044,
+    "n_sv_vcf_records": 51,
+    "n_duplicate_nontruth_keys": 0,
+    "allow_missing": false
+  },
+  "splits_computed": [
+    "holdout",
+    "all"
+  ],
+  "splits": {
+    "holdout": {
+      "gated_strata": {
+        "snv_pseudo_dnms": {
+          "n_total": 1521,
+          "n_matched": 1521,
+          "n_missing": 0,
+          "n_phased": 881,
+          "n_concordant": 881,
+          "n_discordant": 0,
+          "n_ambiguous": 17,
+          "n_unphased": 623,
+          "n_blocks": 40,
+          "n_blocks_with_items": 34,
+          "yield_rate": 0.579224,
+          "yield_wilson_95_ci": [
+            0.554245,
+            0.603804
+          ],
+          "yield_block_bootstrap_95_ci": [
+            0.445748,
+            0.667453
+          ],
+          "accuracy": 1.0,
+          "accuracy_wilson_95_ci": [
+            0.995659,
+            1.0
+          ],
+          "accuracy_block_bootstrap_95_ci": [
+            1.0,
+            1.0
+          ],
+          "discordance_rate": 0.0,
+          "discordance_wilson_95_ci": [
+            0.0,
+            0.004341
+          ],
+          "discordance_block_bootstrap_95_ci": [
+            0.0,
+            0.0
+          ],
+          "uet_breakdown": {
+            "-1": 623,
+            "0": 881,
+            "1": 0,
+            "2": 0,
+            "3": 17,
+            "4": 0,
+            "5": 0,
+            "6": 0
+          }
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 144,
+          "n_matched": 144,
+          "n_missing": 0,
+          "n_phased": 81,
+          "n_concordant": 79,
+          "n_discordant": 2,
+          "n_ambiguous": 1,
+          "n_unphased": 62,
+          "n_blocks": 40,
+          "n_blocks_with_items": 19,
+          "yield_rate": 0.5625,
+          "yield_wilson_95_ci": [
+            0.480894,
+            0.640858
+          ],
+          "yield_block_bootstrap_95_ci": [
+            0.416667,
+            0.722292
+          ],
+          "accuracy": 0.975309,
+          "accuracy_wilson_95_ci": [
+            0.914373,
+            0.993202
+          ],
+          "accuracy_block_bootstrap_95_ci": [
+            0.962264,
+            1.0
+          ],
+          "discordance_rate": 0.024691,
+          "discordance_wilson_95_ci": [
+            0.006798,
+            0.085627
+          ],
+          "discordance_block_bootstrap_95_ci": [
+            0.0,
+            0.037736
+          ],
+          "uet_breakdown": {
+            "-1": 62,
+            "0": 81,
+            "1": 0,
+            "2": 0,
+            "3": 1,
+            "4": 0,
+            "5": 0,
+            "6": 0
+          }
+        },
+        "sv_events": {
+          "n_total": 13,
+          "n_matched": 13,
+          "n_missing": 0,
+          "n_phased": 7,
+          "n_concordant": 7,
+          "n_discordant": 0,
+          "n_ambiguous": 0,
+          "n_unphased": 6,
+          "n_blocks": 40,
+          "n_blocks_with_items": 12,
+          "yield_rate": 0.538462,
+          "yield_wilson_95_ci": [
+            0.291438,
+            0.767939
+          ],
+          "yield_block_bootstrap_95_ci": [
+            0.222222,
+            0.818182
+          ],
+          "accuracy": 1.0,
+          "accuracy_wilson_95_ci": [
+            0.64567,
+            1.0
+          ],
+          "accuracy_block_bootstrap_95_ci": [
+            1.0,
+            1.0
+          ],
+          "discordance_rate": 0.0,
+          "discordance_wilson_95_ci": [
+            0.0,
+            0.35433
+          ],
+          "discordance_block_bootstrap_95_ci": [
+            0.0,
+            0.0
+          ],
+          "uet_breakdown": {
+            "-1": 6,
+            "0": 7,
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0,
+            "5": 0,
+            "6": 0
+          }
+        }
+      },
+      "descriptive": {
+        "sv_events_by_parental_gt": {
+          "(0/1,0/0)": {
+            "n_total": 8,
+            "n_matched": 8,
+            "n_missing": 0,
+            "n_phased": 3,
+            "n_concordant": 3,
+            "n_discordant": 0,
+            "n_ambiguous": 0,
+            "n_unphased": 5,
+            "n_blocks": 40,
+            "n_blocks_with_items": 8,
+            "yield_rate": 0.375,
+            "yield_wilson_95_ci": [
+              0.136844,
+              0.694258
+            ],
+            "yield_block_bootstrap_95_ci": [
+              0.0,
+              0.75
+            ],
+            "accuracy": 1.0,
+            "accuracy_wilson_95_ci": [
+              0.438503,
+              1.0
+            ],
+            "accuracy_block_bootstrap_95_ci": [
+              1.0,
+              1.0
+            ],
+            "discordance_rate": 0.0,
+            "discordance_wilson_95_ci": [
+              0.0,
+              0.561497
+            ],
+            "discordance_block_bootstrap_95_ci": [
+              0.0,
+              0.0
+            ],
+            "uet_breakdown": {
+              "-1": 5,
+              "0": 3,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0,
+              "6": 0
+            }
+          },
+          "(1/1,0/0)": {
+            "n_total": 2,
+            "n_matched": 2,
+            "n_missing": 0,
+            "n_phased": 2,
+            "n_concordant": 2,
+            "n_discordant": 0,
+            "n_ambiguous": 0,
+            "n_unphased": 0,
+            "n_blocks": 40,
+            "n_blocks_with_items": 2,
+            "yield_rate": 1.0,
+            "yield_wilson_95_ci": [
+              0.34238,
+              1.0
+            ],
+            "yield_block_bootstrap_95_ci": [
+              1.0,
+              1.0
+            ],
+            "accuracy": 1.0,
+            "accuracy_wilson_95_ci": [
+              0.34238,
+              1.0
+            ],
+            "accuracy_block_bootstrap_95_ci": [
+              1.0,
+              1.0
+            ],
+            "discordance_rate": 0.0,
+            "discordance_wilson_95_ci": [
+              0.0,
+              0.65762
+            ],
+            "discordance_block_bootstrap_95_ci": [
+              0.0,
+              0.0
+            ],
+            "uet_breakdown": {
+              "-1": 0,
+              "0": 2,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0,
+              "6": 0
+            }
+          },
+          "(1/1,0/1)": {
+            "n_total": 3,
+            "n_matched": 3,
+            "n_missing": 0,
+            "n_phased": 2,
+            "n_concordant": 2,
+            "n_discordant": 0,
+            "n_ambiguous": 0,
+            "n_unphased": 1,
+            "n_blocks": 40,
+            "n_blocks_with_items": 3,
+            "yield_rate": 0.666667,
+            "yield_wilson_95_ci": [
+              0.20766,
+              0.938508
+            ],
+            "yield_block_bootstrap_95_ci": [
+              0.0,
+              1.0
+            ],
+            "accuracy": 1.0,
+            "accuracy_wilson_95_ci": [
+              0.34238,
+              1.0
+            ],
+            "accuracy_block_bootstrap_95_ci": [
+              1.0,
+              1.0
+            ],
+            "discordance_rate": 0.0,
+            "discordance_wilson_95_ci": [
+              0.0,
+              0.65762
+            ],
+            "discordance_block_bootstrap_95_ci": [
+              0.0,
+              0.0
+            ],
+            "uet_breakdown": {
+              "-1": 1,
+              "0": 2,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0,
+              "6": 0
+            }
+          }
+        },
+        "sv_events_by_svtype": {
+          "DEL": {
+            "n_total": 13,
+            "n_matched": 13,
+            "n_missing": 0,
+            "n_phased": 7,
+            "n_concordant": 7,
+            "n_discordant": 0,
+            "n_ambiguous": 0,
+            "n_unphased": 6,
+            "n_blocks": 40,
+            "n_blocks_with_items": 12,
+            "yield_rate": 0.538462,
+            "yield_wilson_95_ci": [
+              0.291438,
+              0.767939
+            ],
+            "yield_block_bootstrap_95_ci": [
+              0.222222,
+              0.818182
+            ],
+            "accuracy": 1.0,
+            "accuracy_wilson_95_ci": [
+              0.64567,
+              1.0
+            ],
+            "accuracy_block_bootstrap_95_ci": [
+              1.0,
+              1.0
+            ],
+            "discordance_rate": 0.0,
+            "discordance_wilson_95_ci": [
+              0.0,
+              0.35433
+            ],
+            "discordance_block_bootstrap_95_ci": [
+              0.0,
+              0.0
+            ],
+            "uet_breakdown": {
+              "-1": 6,
+              "0": 7,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0,
+              "6": 0
+            }
+          },
+          "DUP": {
+            "n_total": 0,
+            "n_matched": 0,
+            "n_missing": 0,
+            "n_phased": 0,
+            "n_concordant": 0,
+            "n_discordant": 0,
+            "n_ambiguous": 0,
+            "n_unphased": 0,
+            "n_blocks": 40,
+            "n_blocks_with_items": 0,
+            "yield_rate": 0.0,
+            "yield_wilson_95_ci": [
+              null,
+              null
+            ],
+            "yield_block_bootstrap_95_ci": [
+              null,
+              null
+            ],
+            "accuracy": null,
+            "accuracy_wilson_95_ci": [
+              null,
+              null
+            ],
+            "accuracy_block_bootstrap_95_ci": [
+              null,
+              null
+            ],
+            "discordance_rate": null,
+            "discordance_wilson_95_ci": [
+              null,
+              null
+            ],
+            "discordance_block_bootstrap_95_ci": [
+              null,
+              null
+            ],
+            "uet_breakdown": {
+              "-1": 0,
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0,
+              "6": 0
+            }
+          },
+          "INV": {
+            "n_total": 0,
+            "n_matched": 0,
+            "n_missing": 0,
+            "n_phased": 0,
+            "n_concordant": 0,
+            "n_discordant": 0,
+            "n_ambiguous": 0,
+            "n_unphased": 0,
+            "n_blocks": 40,
+            "n_blocks_with_items": 0,
+            "yield_rate": 0.0,
+            "yield_wilson_95_ci": [
+              null,
+              null
+            ],
+            "yield_block_bootstrap_95_ci": [
+              null,
+              null
+            ],
+            "accuracy": null,
+            "accuracy_wilson_95_ci": [
+              null,
+              null
+            ],
+            "accuracy_block_bootstrap_95_ci": [
+              null,
+              null
+            ],
+            "discordance_rate": null,
+            "discordance_wilson_95_ci": [
+              null,
+              null
+            ],
+            "discordance_block_bootstrap_95_ci": [
+              null,
+              null
+            ],
+            "uet_breakdown": {
+              "-1": 0,
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0,
+              "6": 0
+            }
+          }
+        },
+        "sv_rows_all_informative": {
+          "n_total": 14,
+          "n_matched": 14,
+          "n_missing": 0,
+          "n_phased": 7,
+          "n_concordant": 7,
+          "n_discordant": 0,
+          "n_ambiguous": 0,
+          "n_unphased": 7,
+          "n_blocks": 40,
+          "n_blocks_with_items": 12,
+          "yield_rate": 0.5,
+          "yield_wilson_95_ci": [
+            0.267992,
+            0.732008
+          ],
+          "yield_block_bootstrap_95_ci": [
+            0.2,
+            0.8
+          ],
+          "accuracy": 1.0,
+          "accuracy_wilson_95_ci": [
+            0.64567,
+            1.0
+          ],
+          "accuracy_block_bootstrap_95_ci": [
+            1.0,
+            1.0
+          ],
+          "discordance_rate": 0.0,
+          "discordance_wilson_95_ci": [
+            0.0,
+            0.35433
+          ],
+          "discordance_block_bootstrap_95_ci": [
+            0.0,
+            0.0
+          ],
+          "uet_breakdown": {
+            "-1": 7,
+            "0": 7,
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0,
+            "5": 0,
+            "6": 0
+          }
+        }
+      }
+    },
+    "all": {
+      "gated_strata": {
+        "snv_pseudo_dnms": {
+          "n_total": 2783,
+          "n_matched": 2783,
+          "n_missing": 0,
+          "n_phased": 1623,
+          "n_concordant": 1623,
+          "n_discordant": 0,
+          "n_ambiguous": 47,
+          "n_unphased": 1113,
+          "n_blocks": 81,
+          "n_blocks_with_items": 66,
+          "yield_rate": 0.583184,
+          "yield_wilson_95_ci": [
+            0.564764,
+            0.601374
+          ],
+          "yield_block_bootstrap_95_ci": [
+            0.537325,
+            0.655169
+          ],
+          "accuracy": 1.0,
+          "accuracy_wilson_95_ci": [
+            0.997639,
+            1.0
+          ],
+          "accuracy_block_bootstrap_95_ci": [
+            1.0,
+            1.0
+          ],
+          "discordance_rate": 0.0,
+          "discordance_wilson_95_ci": [
+            0.0,
+            0.002361
+          ],
+          "discordance_block_bootstrap_95_ci": [
+            0.0,
+            0.0
+          ],
+          "uet_breakdown": {
+            "-1": 1113,
+            "0": 1623,
+            "1": 0,
+            "2": 0,
+            "3": 47,
+            "4": 0,
+            "5": 0,
+            "6": 0
+          }
+        },
+        "indel_pseudo_dnms": {
+          "n_total": 261,
+          "n_matched": 261,
+          "n_missing": 0,
+          "n_phased": 139,
+          "n_concordant": 137,
+          "n_discordant": 2,
+          "n_ambiguous": 4,
+          "n_unphased": 118,
+          "n_blocks": 81,
+          "n_blocks_with_items": 42,
+          "yield_rate": 0.532567,
+          "yield_wilson_95_ci": [
+            0.472003,
+            0.592186
+          ],
+          "yield_block_bootstrap_95_ci": [
+            0.421687,
+            0.593771
+          ],
+          "accuracy": 0.985612,
+          "accuracy_wilson_95_ci": [
+            0.949059,
+            0.996045
+          ],
+          "accuracy_block_bootstrap_95_ci": [
+            0.968504,
+            1.0
+          ],
+          "discordance_rate": 0.014388,
+          "discordance_wilson_95_ci": [
+            0.003955,
+            0.050941
+          ],
+          "discordance_block_bootstrap_95_ci": [
+            0.0,
+            0.031496
+          ],
+          "uet_breakdown": {
+            "-1": 118,
+            "0": 139,
+            "1": 0,
+            "2": 0,
+            "3": 4,
+            "4": 0,
+            "5": 0,
+            "6": 0
+          }
+        },
+        "sv_events": {
+          "n_total": 31,
+          "n_matched": 31,
+          "n_missing": 0,
+          "n_phased": 19,
+          "n_concordant": 19,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 11,
+          "n_blocks": 81,
+          "n_blocks_with_items": 28,
+          "yield_rate": 0.612903,
+          "yield_wilson_95_ci": [
+            0.438241,
+            0.762669
+          ],
+          "yield_block_bootstrap_95_ci": [
+            0.43746,
+            0.785768
+          ],
+          "accuracy": 1.0,
+          "accuracy_wilson_95_ci": [
+            0.831821,
+            1.0
+          ],
+          "accuracy_block_bootstrap_95_ci": [
+            1.0,
+            1.0
+          ],
+          "discordance_rate": 0.0,
+          "discordance_wilson_95_ci": [
+            0.0,
+            0.168179
+          ],
+          "discordance_block_bootstrap_95_ci": [
+            0.0,
+            0.0
+          ],
+          "uet_breakdown": {
+            "-1": 11,
+            "0": 17,
+            "1": 2,
+            "2": 0,
+            "3": 1,
+            "4": 0,
+            "5": 0,
+            "6": 0
+          }
+        }
+      },
+      "descriptive": {
+        "sv_events_by_parental_gt": {
+          "(0/1,0/0)": {
+            "n_total": 18,
+            "n_matched": 18,
+            "n_missing": 0,
+            "n_phased": 7,
+            "n_concordant": 7,
+            "n_discordant": 0,
+            "n_ambiguous": 1,
+            "n_unphased": 10,
+            "n_blocks": 81,
+            "n_blocks_with_items": 17,
+            "yield_rate": 0.388889,
+            "yield_wilson_95_ci": [
+              0.203052,
+              0.61381
+            ],
+            "yield_block_bootstrap_95_ci": [
+              0.166667,
+              0.636364
+            ],
+            "accuracy": 1.0,
+            "accuracy_wilson_95_ci": [
+              0.64567,
+              1.0
+            ],
+            "accuracy_block_bootstrap_95_ci": [
+              1.0,
+              1.0
+            ],
+            "discordance_rate": 0.0,
+            "discordance_wilson_95_ci": [
+              0.0,
+              0.35433
+            ],
+            "discordance_block_bootstrap_95_ci": [
+              0.0,
+              0.0
+            ],
+            "uet_breakdown": {
+              "-1": 10,
+              "0": 6,
+              "1": 1,
+              "2": 0,
+              "3": 1,
+              "4": 0,
+              "5": 0,
+              "6": 0
+            }
+          },
+          "(1/1,0/0)": {
+            "n_total": 7,
+            "n_matched": 7,
+            "n_missing": 0,
+            "n_phased": 7,
+            "n_concordant": 7,
+            "n_discordant": 0,
+            "n_ambiguous": 0,
+            "n_unphased": 0,
+            "n_blocks": 81,
+            "n_blocks_with_items": 7,
+            "yield_rate": 1.0,
+            "yield_wilson_95_ci": [
+              0.64567,
+              1.0
+            ],
+            "yield_block_bootstrap_95_ci": [
+              1.0,
+              1.0
+            ],
+            "accuracy": 1.0,
+            "accuracy_wilson_95_ci": [
+              0.64567,
+              1.0
+            ],
+            "accuracy_block_bootstrap_95_ci": [
+              1.0,
+              1.0
+            ],
+            "discordance_rate": 0.0,
+            "discordance_wilson_95_ci": [
+              0.0,
+              0.35433
+            ],
+            "discordance_block_bootstrap_95_ci": [
+              0.0,
+              0.0
+            ],
+            "uet_breakdown": {
+              "-1": 0,
+              "0": 6,
+              "1": 1,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0,
+              "6": 0
+            }
+          },
+          "(1/1,0/1)": {
+            "n_total": 6,
+            "n_matched": 6,
+            "n_missing": 0,
+            "n_phased": 5,
+            "n_concordant": 5,
+            "n_discordant": 0,
+            "n_ambiguous": 0,
+            "n_unphased": 1,
+            "n_blocks": 81,
+            "n_blocks_with_items": 6,
+            "yield_rate": 0.833333,
+            "yield_wilson_95_ci": [
+              0.436497,
+              0.969947
+            ],
+            "yield_block_bootstrap_95_ci": [
+              0.5,
+              1.0
+            ],
+            "accuracy": 1.0,
+            "accuracy_wilson_95_ci": [
+              0.565518,
+              1.0
+            ],
+            "accuracy_block_bootstrap_95_ci": [
+              1.0,
+              1.0
+            ],
+            "discordance_rate": 0.0,
+            "discordance_wilson_95_ci": [
+              0.0,
+              0.434482
+            ],
+            "discordance_block_bootstrap_95_ci": [
+              0.0,
+              0.0
+            ],
+            "uet_breakdown": {
+              "-1": 1,
+              "0": 5,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0,
+              "6": 0
+            }
+          }
+        },
+        "sv_events_by_svtype": {
+          "DEL": {
+            "n_total": 30,
+            "n_matched": 30,
+            "n_missing": 0,
+            "n_phased": 19,
+            "n_concordant": 19,
+            "n_discordant": 0,
+            "n_ambiguous": 1,
+            "n_unphased": 10,
+            "n_blocks": 81,
+            "n_blocks_with_items": 28,
+            "yield_rate": 0.633333,
+            "yield_wilson_95_ci": [
+              0.455136,
+              0.781261
+            ],
+            "yield_block_bootstrap_95_ci": [
+              0.448276,
+              0.807692
+            ],
+            "accuracy": 1.0,
+            "accuracy_wilson_95_ci": [
+              0.831821,
+              1.0
+            ],
+            "accuracy_block_bootstrap_95_ci": [
+              1.0,
+              1.0
+            ],
+            "discordance_rate": 0.0,
+            "discordance_wilson_95_ci": [
+              0.0,
+              0.168179
+            ],
+            "discordance_block_bootstrap_95_ci": [
+              0.0,
+              0.0
+            ],
+            "uet_breakdown": {
+              "-1": 10,
+              "0": 17,
+              "1": 2,
+              "2": 0,
+              "3": 1,
+              "4": 0,
+              "5": 0,
+              "6": 0
+            }
+          },
+          "DUP": {
+            "n_total": 1,
+            "n_matched": 1,
+            "n_missing": 0,
+            "n_phased": 0,
+            "n_concordant": 0,
+            "n_discordant": 0,
+            "n_ambiguous": 0,
+            "n_unphased": 1,
+            "n_blocks": 81,
+            "n_blocks_with_items": 1,
+            "yield_rate": 0.0,
+            "yield_wilson_95_ci": [
+              0.0,
+              0.793451
+            ],
+            "yield_block_bootstrap_95_ci": [
+              0.0,
+              0.0
+            ],
+            "accuracy": null,
+            "accuracy_wilson_95_ci": [
+              null,
+              null
+            ],
+            "accuracy_block_bootstrap_95_ci": [
+              null,
+              null
+            ],
+            "discordance_rate": null,
+            "discordance_wilson_95_ci": [
+              null,
+              null
+            ],
+            "discordance_block_bootstrap_95_ci": [
+              null,
+              null
+            ],
+            "uet_breakdown": {
+              "-1": 1,
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0,
+              "6": 0
+            }
+          },
+          "INV": {
+            "n_total": 0,
+            "n_matched": 0,
+            "n_missing": 0,
+            "n_phased": 0,
+            "n_concordant": 0,
+            "n_discordant": 0,
+            "n_ambiguous": 0,
+            "n_unphased": 0,
+            "n_blocks": 81,
+            "n_blocks_with_items": 0,
+            "yield_rate": 0.0,
+            "yield_wilson_95_ci": [
+              null,
+              null
+            ],
+            "yield_block_bootstrap_95_ci": [
+              null,
+              null
+            ],
+            "accuracy": null,
+            "accuracy_wilson_95_ci": [
+              null,
+              null
+            ],
+            "accuracy_block_bootstrap_95_ci": [
+              null,
+              null
+            ],
+            "discordance_rate": null,
+            "discordance_wilson_95_ci": [
+              null,
+              null
+            ],
+            "discordance_block_bootstrap_95_ci": [
+              null,
+              null
+            ],
+            "uet_breakdown": {
+              "-1": 0,
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0,
+              "6": 0
+            }
+          }
+        },
+        "sv_rows_all_informative": {
+          "n_total": 38,
+          "n_matched": 38,
+          "n_missing": 0,
+          "n_phased": 21,
+          "n_concordant": 21,
+          "n_discordant": 0,
+          "n_ambiguous": 1,
+          "n_unphased": 16,
+          "n_blocks": 81,
+          "n_blocks_with_items": 28,
+          "yield_rate": 0.552632,
+          "yield_wilson_95_ci": [
+            0.397063,
+            0.698536
+          ],
+          "yield_block_bootstrap_95_ci": [
+            0.380911,
+            0.740741
+          ],
+          "accuracy": 1.0,
+          "accuracy_wilson_95_ci": [
+            0.845361,
+            1.0
+          ],
+          "accuracy_block_bootstrap_95_ci": [
+            1.0,
+            1.0
+          ],
+          "discordance_rate": 0.0,
+          "discordance_wilson_95_ci": [
+            0.0,
+            0.154639
+          ],
+          "discordance_block_bootstrap_95_ci": [
+            0.0,
+            0.0
+          ],
+          "uet_breakdown": {
+            "-1": 16,
+            "0": 18,
+            "1": 3,
+            "2": 0,
+            "3": 1,
+            "4": 0,
+            "5": 0,
+            "6": 0
+          }
+        }
+      }
+    }
+  },
+  "holdout_item_outcomes_sha256": "a191d1fd806bc05a4f792f9e0c5317640266d4dd5fa9cc043e2a7af981b29550",
+  "n_holdout_items": 1678,
+  "meta": {
+    "bam_path": "bench/work/NA12878_15x.bam",
+    "bam_sha256": "1c03cfb0e149d76cf9a3695fb7852256fba72d1e558e6fbe30a1a36e6c9b4e0b",
+    "sites_vcf": "test/data/trio_snvs_chr22.vcf.gz",
+    "sv_dnms_vcf": "test/data/trio_hets_svs_chr22.vcf.gz",
+    "threads": 1,
+    "sv_threads": 1,
+    "pythonhashseed": 0,
+    "build": "37",
+    "extra_args": [],
+    "unfazed_cmd": "python -m unfazed",
+    "provenance": {
+      "unfazed_version": "2.0.0",
+      "unfazed_source_sha256": "62ae851072204c185ee6db1bb2145e899a89227027f97346e36898456ae40989",
+      "git_commit": "1feb8e4faeacb3e839982c0254a44e39763c7770",
+      "unfazed_dir_dirty": true,
+      "python": "3.12.8",
+      "pysam": "0.22.1",
+      "cyvcf2": "0.31.0",
+      "numpy": "1.26.4",
+      "platform": "macOS-27.2.1-arm64-arm-64bit"
+    },
+    "holdout_unsealed": {
+      "utc": "2026-11-29T16:07:40+00:00",
+      "config_sha256": "17fc7efe892f4305e22f9cbb5662b22ddae424f7129dace2d7e6bb3f7fc09b58"
+    }
+  }
+}
