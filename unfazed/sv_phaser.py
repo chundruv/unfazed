@@ -19,6 +19,7 @@ from .utils import (
     grch37_par2,
     grch38_par1,
     grch38_par2,
+    ref_to_query_pos,
     sort_site_strings,
     strip_chr,
 )
@@ -34,11 +35,8 @@ def phase_by_reads(matches):
                 if len(origin_parent_data) == 0:
                     origin_parent_data[match["ref_parent"]] = []
                     origin_parent_data[match["alt_parent"]] = []
-                try:
-                    read_pos = read.get_reference_positions(full_length=True).index(
-                        match["pos"]
-                    )
-                except ValueError:
+                read_pos = ref_to_query_pos(read, match["pos"])
+                if read_pos is None:
                     continue
                 kid_allele = read.query_sequence[read_pos]
 

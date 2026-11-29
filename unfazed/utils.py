@@ -358,6 +358,164 @@ def sort_site_strings(sites: Iterable[str]) -> List[str]:
     return sorted(sites, key=_key)
 
 
+def ref_to_query_pos(read: Any, target_ref_pos: int) -> Optional[int]:
+    """Return 0-based query index aligned to ``target_ref_pos``, or ``None``.
+
+    Exact O(#cigar_ops) equivalent of::
+
+        ref_positions = read.get_reference_positions(full_length=True)
+        ref_positions.index(target_ref_pos) if target_ref_pos in ref_positions else None
+    """
+    tuples = read.cigartuples
+    if not tuples:
+        return None
+    rpos = read.reference_start
+    if target_ref_pos < rpos:
+        return None
+    rend = read.reference_end
+    if rend is not None and target_ref_pos >= rend:
+        return None
+    qpos = 0
+    for op, length in tuples:
+        if op == 0 or op == 7 or op == 8:  # M, =, X
+            if rpos <= target_ref_pos < rpos + length:
+                return qpos + (target_ref_pos - rpos)
+            rpos += length
+            qpos += length
+        elif op == 1 or op == 4:  # I, S
+            qpos += length
+        elif op == 2 or op == 3:  # D, N
+            if target_ref_pos < rpos + length:
+                return None
+            rpos += length
+    return None
+
+
+def count_unaligned_query_bases(read: Any) -> int:
+    """Return ``read.get_reference_positions(full_length=True).count(None)`` from CIGAR tuples."""
+    tuples = read.cigartuples
+    if not tuples:
+        return 0
+    total = 0
+    for op, length in tuples:
+        if op == 1 or op == 4:  # I, S
+            total += length
+    return total
+
+
+def query_pos_length(read: Any) -> int:
+    """Return ``len(read.get_reference_positions(full_length=True))`` from CIGAR tuples."""
+    tuples = read.cigartuples
+    if not tuples:
+        return 0
+    total = 0
+    for op, length in tuples:
+        if op == 0 or op == 1 or op == 4 or op == 7 or op == 8:  # M, I, S, =, X
+            total += length
+    return total
+
+
+def cigar_slice_has_indel(read: Any, start_idx: int, end_idx: int) -> bool:
+    """Return True iff expanded CIGAR operations ``[start_idx:end_idx]`` contain ``'I'`` or ``'D'``."""
+    tuples = read.cigartuples
+    if not tuples or end_idx <= start_idx or end_idx <= 0:
+        return False
+    s = max(0, start_idx)
+    cum = 0
+    for op, length in tuples:
+        nxt = cum + length
+        if nxt > s and cum < end_idx and (op == 1 or op == 2):
+            return True
+        cum = nxt
+        if cum >= end_idx:
+            break
+    return False
+
+
+def count_edge_cigar_matches(read: Any, window: int = 10) -> Tuple[int, int]:
+    """Count ``'M'``/``'='`` ops in the first ``window`` and last ``window`` expanded CIGAR slots."""
+    tuples = read.cigartuples
+    if not tuples or window <= 0:
+        return (0, 0)
+    start_matches = 0
+    rem = window
+    for op, length in tuples:
+        take = length if length < rem else rem
+        if op == 0 or op == 7:
+            start_matches += take
+        rem -= take
+        if rem <= 0:
+            break
+
+    end_matches = 0
+    rem = window
+    for op, length in reversed(tuples):
+        take = length if length < rem else rem
+        if op == 0 or op == 7:
+            end_matches += take
+        rem -= take
+        if rem <= 0:
+            break
+
+    return (start_matches, end_matches)
+
+
+def sv_clipped_at_breakpoint(read: Any, position: int) -> bool:
+    """Return True iff ``read`` passes the legacy SV breakpoint soft-clip/insertion check."""
+    tuples = read.cigartuples
+    if not tuples:
+        return False
+    rpos = read.reference_start
+    if position + 1 < rpos:
+        return False
+    rend = read.reference_end
+    if rend is not None and position - 1 >= rend:
+        return False
+
+    qpos = 0
+    first_aligned: Optional[int] = None
+    last_aligned = -1
+    q_exact: Optional[int] = None
+    q_minus1: Optional[int] = None
+    q_plus1: Optional[int] = None
+    p_m1 = position - 1
+    p_p1 = position + 1
+
+    for op, length in tuples:
+        if op == 0 or op == 7 or op == 8:  # M, =, X
+            if length > 0:
+                if first_aligned is None:
+                    first_aligned = qpos
+                last_aligned = qpos + length - 1
+                end_rpos = rpos + length
+                if q_exact is None and rpos <= position < end_rpos:
+                    q_exact = qpos + (position - rpos)
+                if q_minus1 is None and rpos <= p_m1 < end_rpos:
+                    q_minus1 = qpos + (p_m1 - rpos)
+                if q_plus1 is None and rpos <= p_p1 < end_rpos:
+                    q_plus1 = qpos + (p_p1 - rpos)
+            rpos += length
+            qpos += length
+        elif op == 1 or op == 4:  # I, S
+            qpos += length
+        elif op == 2 or op == 3:  # D, N
+            rpos += length
+
+    if q_exact is not None:
+        region_pos = q_exact
+    elif q_minus1 is not None:
+        region_pos = q_minus1
+    elif q_plus1 is not None:
+        region_pos = q_plus1
+    else:
+        return False
+
+    if region_pos < 2 or region_pos > (qpos - 4):
+        return False
+    assert first_aligned is not None
+    return (first_aligned >= region_pos - 1) or (last_aligned <= region_pos)
+
+
 class ContigResolver:
     """Resolve query chromosome names ('22' vs 'chr22') against file header contigs."""
 
