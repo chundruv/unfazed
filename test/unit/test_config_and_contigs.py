@@ -651,6 +651,8 @@ def test_once_per_bam_open_and_insert_scan_counts(tmp_path, monkeypatch):
     # - peak_open_bams <= 4 (2 workers x 2 kids), proving SV executor contexts are closed
     #   before SNV executor opens any handles!
     # - 0 handles remain open after unfazed() returns!
+    # executor="thread" so the patched openers see the workers' handles (spawned
+    # process workers are counted through chunk results in test_parallel_and_resume.py).
     out_t2 = tmp_path / "mixed_t2.bed"
     c_t2 = run_counted(
         PhasingConfig(
@@ -664,6 +666,7 @@ def test_once_per_bam_open_and_insert_scan_counts(tmp_path, monkeypatch):
             quiet=True,
             outfile=str(out_t2),
             build="37",
+            executor="thread",
         )
     )
     assert c_t2["insert_scans"] == 2

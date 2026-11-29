@@ -652,6 +652,8 @@ def test_injected_errors_exit_nonzero_name_variant_and_keep_outputs_clean(tmp_pa
     monkeypatch.setattr(u_snv, "collect_reads_snv", boom_collect)
     for threads in (1, 2):
         out_f = tmp_path / f"should_not_exist_t{threads}.bed"
+        # executor="thread": monkeypatches are invisible to spawned process workers
+        # (process-mode failures are covered in test_parallel_and_resume.py).
         cfg = PhasingConfig(
             dnms=str(dnm_bed),
             sites=sites_path,
@@ -662,6 +664,7 @@ def test_injected_errors_exit_nonzero_name_variant_and_keep_outputs_clean(tmp_pa
             quiet=False,
             outfile=str(out_f),
             build="37",
+            executor="thread",
         )
         with pytest.raises(VariantProcessingError) as exc_info:
             unfazed(cfg)
@@ -691,6 +694,7 @@ def test_injected_errors_exit_nonzero_name_variant_and_keep_outputs_clean(tmp_pa
                 quiet=True,
                 outfile=str(tmp_path / "never.bed"),
                 build="37",
+                executor="thread",
             )
         )
     assert "NA12878_POINT" in str(exc_site.value)
@@ -713,9 +717,12 @@ def test_injected_errors_exit_nonzero_name_variant_and_keep_outputs_clean(tmp_pa
         "import sys\n"
         f"sys.path.insert(0, {str(REPO_ROOT)!r})\n"
         "import unfazed.snv_phaser as u_snv\n"
+        "import unfazed.unfazed as u_unf\n"
         "from unfazed.__main__ import main\n"
         "def _boom(*a, **kw): raise RuntimeError('cli_injected_boom')\n"
         "u_snv.collect_reads_snv = _boom\n"
+        "# The patch above lives in this process only: keep -t 2 on thread workers.\n"
+        "u_unf.GATE_DECISION_EXECUTOR = 'thread'\n"
         "sys.exit(main() or 0)\n",
         encoding="utf-8",
     )
