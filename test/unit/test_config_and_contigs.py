@@ -751,7 +751,9 @@ def test_chr_prefix_mismatch_legacy_window_and_invalid_contig(tmp_path):
     pysam.index(str(syn_bam))
 
     fetched_windows = []
+    sub_intervals = []
     orig_open = u_rc._open_standalone_alignment
+    orig_pool_fetch = u_rc.ReadWindowPool.fetch
 
     class _FetchSpy:
         def __init__(self, inner):
@@ -768,9 +770,14 @@ def test_chr_prefix_mismatch_legacy_window_and_invalid_contig(tmp_path):
         bf, res = orig_open(bam_name, cram_ref)
         return _FetchSpy(bf), res
 
+    def spy_pool_fetch(self, chrom, start, end):
+        sub_intervals.append((chrom, start, end))
+        return orig_pool_fetch(self, chrom, start, end)
+
     u_rc._open_standalone_alignment = spy_open
+    u_rc.ReadWindowPool.fetch = spy_pool_fetch
     try:
-        # Exact contig '22' -> [pos-1, pos+1) == (999, 1001)
+        # Exact contig '22' -> target [pos-1, pos+1) == (999, 1001), padded by 500 + 2*151 = 802
         u_rc.collect_reads_snv(
             str(syn_bam),
             {"chrom": "22", "start": pos, "end": pos + 1},
@@ -826,11 +833,17 @@ def test_chr_prefix_mismatch_legacy_window_and_invalid_contig(tmp_path):
         )
     finally:
         u_rc._open_standalone_alignment = orig_open
+        u_rc.ReadWindowPool.fetch = orig_pool_fetch
 
-    assert fetched_windows == [
+    assert sub_intervals == [
         ("22", 999, 1001),
         ("22", 1000, 1001),
         ("22", 999, 1001),
+    ]
+    assert fetched_windows == [
+        ("22", 197, 1803),
+        ("22", 198, 1803),
+        ("22", 197, 1803),
     ]
 
     # 3) Unresolvable contig ('chr99') raises ValueError in collect_reads_snv, collect_reads_sv, and group_reads_by_haplotype
