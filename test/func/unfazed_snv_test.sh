@@ -189,15 +189,16 @@ unfazed \
     --bam-pairs "NA12878":$bam
 
 if [ "$(uname)" == "Darwin" ]; then
-    grep_header=(grep -E 'FORMAT=<ID=(UOP|UOPS|UET)' out.tmp )
+    grep_header=(grep -E '(FORMAT=<ID=(UOP|UOPS|UET)|^##unfazedDeps=)' out.tmp )
 elif [ "$(expr substr $(uname -s) 1 5)" == "Linux" ]; then
-    grep_header=(grep -E 'FORMAT=<ID=(UOP|UOPS|UET)' out.tmp )
+    grep_header=(grep -E '(FORMAT=<ID=(UOP|UOPS|UET)|^##unfazedDeps=)' out.tmp )
 fi
 
 run phase_snv_vcf_to_vcf_header \
     "${grep_header[@]}"
 if [ $phase_snv_vcf_to_vcf_header ]; then
     assert_exit_code 0
+    assert_in_stdout '##unfazedDeps=pysam='
     assert_in_stdout '##FORMAT=<ID=UOPS,Number=1,Type=Float,Description="Count of pieces of evidence supporting the unfazed-identified origin parent or `-1` if missing">'
     assert_in_stdout '##FORMAT=<ID=UET,Number=1,Type=Float,Description="Unfazed evidence type: `0` (readbacked), `1` (allele-balance, for CNVs only), `2` (both), `3` (ambiguous readbacked), `4` (ambiguous allele-balance), `5` (ambiguous both), `6` (auto-phased sex-chromosome variant in male), or `-1` (missing)">'
 fi

@@ -216,6 +216,7 @@
 ##INFO=<ID=OLD_MULTIALLELIC,Number=1,Type=String,Description="Original chr:pos:ref:alt encoding">
 ##INFO=<ID=het_var,Number=.,Type=String,Description="added by slivar with expression: 'kid.het && mom.het && dad.het && kid.GQ >= 20 && mom.GQ >= 20 && dad.GQ >= 20 && kid.DP >= 12 && mom.DP >= 12 && dad.DP >= 12' from trio_snvs_chr22_decomposed.vcf.gz">
 ##unfazed=1.0.3. Phase info in pipe-separated GT field order -> 1|0 is paternal, 0|1 is maternal
+##unfazedDeps=pysam=0.22.1;cyvcf2=0.31.0;numpy=1.26.4
 ##FORMAT=<ID=UOPS,Number=1,Type=Float,Description="Count of pieces of evidence supporting the unfazed-identified origin parent or `-1` if missing">
 ##FORMAT=<ID=UET,Number=1,Type=Float,Description="Unfazed evidence type: `0` (readbacked), `1` (allele-balance, for CNVs only), `2` (both), `3` (ambiguous readbacked), `4` (ambiguous allele-balance), `5` (ambiguous both), `6` (auto-phased sex-chromosome variant in male), or `-1` (missing)">
 #CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	NA12878	NA12891	NA12892
