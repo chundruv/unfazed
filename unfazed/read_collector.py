@@ -223,8 +223,9 @@ class ReadWindowPool:
     def mate(self, read: Any, primary_only: bool = False) -> Any:
         """Return ``bamfile.mate(read)`` from pooled windows when ``mpos`` is covered.
 
-        ``primary_only`` (primary-mate heuristic) skips secondary/supplementary
-        records, in the pooled lookup and in both ``bamfile.mate`` fallbacks.
+        ``primary_only`` (primary-mate heuristic) returns the first primary record
+        overlapping ``[mpos, mpos + 1)``, exactly as ``primary_mate()`` does when
+        ``mpos`` is outside the pooled windows (its only fallback).
 
         Note on pysam 0.22.1 ``AlignmentFile.mate`` semantics: ``libcalignmentfile.pyx``
         calls ``self.fetch(mpos, mpos + 1, tid=mtid)``, which binds positional
@@ -269,6 +270,19 @@ class ReadWindowPool:
             )
             cands = merged_cands
 
+        if primary_only:
+            # Same predicate as primary_mate(): the first primary record (file order)
+            # overlapping [mpos, mpos + 1). The window covers mpos, so every record
+            # overlapping it was pooled; no bamfile fallback is needed.
+            for cand in cands:
+                if cand.reference_id != mtid or (cand.flag & 0x900):
+                    continue
+                if cand.reference_start > mpos:
+                    break
+                if self._record_end(cand) > mpos:
+                    return cand
+            raise ValueError("mate not found")
+
         query_start = mpos + 1
         has_beyond_window = False
         for cand in cands:
@@ -278,8 +292,6 @@ class ReadWindowPool:
             if c_start >= w_end:
                 has_beyond_window = True
                 break
-            if primary_only and (cand.flag & 0x900):
-                continue
             c_end = self._record_end(cand)
             if c_end > query_start:
                 return cand
@@ -288,8 +300,6 @@ class ReadWindowPool:
             self.contig_len is None or w_end < self.contig_len
         ):
             self.fallback_mate_calls += 1
-            if primary_only:
-                return primary_mate(self.bamfile, read)
             return self.bamfile.mate(read)
 
         raise ValueError("mate not found")
@@ -660,7 +670,21 @@ def connect_reads(
                             )
                         if not new_read_allele:
                             continue
-                        if legacy_bq_check:
+                        if legacy_bq_check and observe_fn is not None:
+                            # Template-level: check BQ on whichever mate covers the site
+                            # (overlapping-pairs can leave the site on either segment).
+                            cover = [
+                                (seg, q)
+                                for seg in (read, mate)
+                                if seg is not None
+                                for q in [ref_to_query_pos(seg, site["pos"])]
+                                if q is not None
+                            ]
+                            if not cover or all(
+                                seg.query_qualities[q] < min_base_qual for seg, q in cover
+                            ):
+                                continue
+                        elif legacy_bq_check:
                             read_site_pos = ref_to_query_pos(read, site["pos"])
                             if read_site_pos is None:
                                 continue
@@ -783,13 +807,24 @@ def group_reads_by_haplotype(
 
                     read_coords = [read.reference_start, read.reference_end]
                     mate_coords = [mate.reference_start, mate.reference_end]
-                    if not keep_overlapping and (
+                    if (
                         mate_coords[0] <= read_coords[0] <= mate_coords[1]
                         or mate_coords[0] <= read_coords[1] <= mate_coords[1]
                     ):
-                        continue
+                        # overlapping-pairs keeps overlapping mates only as an FR pair
+                        if not (keep_overlapping and is_fr_pair(read, mate)):
+                            continue
                     accepted.append((read, mate))
 
+        if keep_overlapping:
+            # Both mates of an overlapping pair can cover the site: one entry per template.
+            seen_here = set()
+            unique = []
+            for r, m in accepted:
+                if r.query_name not in seen_here:
+                    seen_here.add(r.query_name)
+                    unique.append((r, m))
+            accepted = unique
         if max_reads_on and accepted:
             kept = cap_templates((r.query_name for r, _ in accepted), max_templates)
             accepted = [(r, m) for r, m in accepted if r.query_name in kept]
@@ -801,6 +836,8 @@ def group_reads_by_haplotype(
 
             read_sites[read.query_name].append(het_site)
             site_reads[het_site["pos"]].append(read.query_name)
+            if keep_overlapping and read.query_name in fetched_reads:
+                continue  # keep the first-seen (read, mate) order for the template
             fetched_reads[read.query_name] = [read, mate]
 
     if chaining:
@@ -945,6 +982,14 @@ def snv_match_alleles(informative_reads, read, mate, ref, alt, position, readlen
             informative_reads["ref"].append(read)
             if mate:
                 informative_reads["ref"].append(mate)
+
+
+def is_fr_pair(read, mate) -> bool:
+    """FR orientation: one forward and one reverse mate, the forward one leftmost."""
+    if read.is_reverse == mate.is_reverse:
+        return False
+    fwd, rev = (mate, read) if read.is_reverse else (read, mate)
+    return fwd.reference_start <= rev.reference_start
 
 
 def _segment_sites(seg, sites, positions):
@@ -1123,17 +1168,19 @@ def _reference_bases(config, ctx, resolved_chrom, start, end, reads) -> Dict[int
 def repeat_tract(ref: Dict[int, str], pos_t: int, seq: str, kind: str) -> Tuple[int, int]:
     """0-based half-open run of ``seq``'s repeat unit around ``pos_t``.
 
-    Deletion: starts at the deleted bases and extends while the reference stays
-    periodic. Insertion (between ``pos_t - 1`` and ``pos_t``): the reference run
-    matching the inserted unit on both sides. Unknown bases stop the extension.
+    Deletion: the deleted bases plus the reference run continuing the deleted
+    unit on both sides. Insertion (between ``pos_t - 1`` and ``pos_t``): the
+    reference run matching the inserted unit on both sides. Extension compares
+    against the allele's own unit, so it does not need reference bases inside
+    the deletion; unknown bases stop it.
     """
     p = minimal_period(seq)
     unit = seq[:p]
     if kind == "del":
         a, b = pos_t, pos_t + len(seq)
-        while (a - 1) in ref and (a - 1 + p) in ref and ref[a - 1] == ref[a - 1 + p]:
+        while (a - 1) in ref and ref[a - 1] == unit[(a - 1 - pos_t) % p]:
             a -= 1
-        while b in ref and (b - p) in ref and ref[b] == ref[b - p]:
+        while b in ref and ref[b] == unit[(b - pos_t) % p]:
             b += 1
         return a, b
     a = b = pos_t
@@ -1207,16 +1254,19 @@ def _indel_segment_call(seg, norm, tract, ref, min_bq):
 
 
 def indel_cigar_call(read, mate, norm, tract, ref, config: Optional[PhasingConfig]):
-    """Template-level indel-cigar call: 'alt', 'ref' or None (also for 'other')."""
+    """Template-level indel-cigar call: 'alt', 'ref' or None.
+
+    Both mates are classified. If either carries a different indel nearby
+    ('other') the template is neither ref nor alt; mates that disagree (alt vs
+    ref) give no call; otherwise the one informative call is used.
+    """
     cfg = config if config is not None else PhasingConfig()
     c_r = _indel_segment_call(read, norm, tract, ref, cfg.min_gt_qual)
     c_m = _indel_segment_call(mate, norm, tract, ref, cfg.min_gt_qual)
-    if heuristic_on(config, "overlapping-pairs"):
-        calls = {c for c in (c_r, c_m) if c is not None}
-        call = calls.pop() if len(calls) == 1 else None
-    else:
-        call = c_r if c_r is not None else c_m
-    return call if call in ("alt", "ref") else None
+    if "other" in (c_r, c_m):
+        return None
+    calls = {c for c in (c_r, c_m) if c is not None}
+    return calls.pop() if len(calls) == 1 else None
 
 
 def _open_standalone_alignment(bam_name, cram_ref):
@@ -1319,7 +1369,17 @@ def collect_reads_snv(
         if norm is not None and norm[3] in ("complex", "none"):
             return {"alt": [], "ref": []}, concordant_upper_len
 
+        fetch_start, fetch_end = f_start, f_end
         target_intervals: List[Tuple[int, int]] = [(f_start, f_end)]
+        if norm is not None:
+            pos_t, ref_t = norm[0], norm[1]
+            if norm[3] in ("snv", "mnv"):
+                # A trimmed prefix moves the variant: fetch reads over pos_t itself.
+                fetch_start, fetch_end = clamp_bam_interval(pos_t - 1, pos_t + len(ref_t))
+                target_intervals.append((fetch_start, fetch_end))
+            else:
+                # Reference context for the repeat tract (+-300 bp), pooled whatever the pad.
+                target_intervals.append(clamp_bam_interval(pos_t - 300, pos_t + 300))
         if not no_extended and het_sites:
             target_intervals.extend(
                 clamp_bam_interval(h["pos"], h["pos"] + 1) for h in het_sites
@@ -1330,7 +1390,6 @@ def collect_reads_snv(
         )
 
         tract = ref_bases = None
-        fetch_start, fetch_end = f_start, f_end
         if norm is not None and norm[3] in ("ins", "del"):
             pos_t, ref_t, alt_t, kind = norm
             ctx_reads = list(window_pool.fetch(resolved_chrom, pos_t - 300, pos_t + 300))
@@ -1365,13 +1424,15 @@ def collect_reads_snv(
                 continue
             read_coords = [read.reference_start, read.reference_end]
             mate_coords = [mate.reference_start, mate.reference_end]
-            if not keep_overlapping and (
+            if (
                 mate_coords[0] <= read_coords[0] <= mate_coords[1]
                 or mate_coords[0] <= read_coords[1] <= mate_coords[1]
             ):
-                continue
-            if keep_overlapping:
-                # Both mates can now overlap the DNM: evaluate each template once.
+                # overlapping-pairs keeps overlapping mates only as an FR pair
+                if not (keep_overlapping and is_fr_pair(read, mate)):
+                    continue
+            if keep_overlapping or norm is not None:
+                # Both mates can fall in the (wider) window: evaluate each template once.
                 if read.query_name in seen_templates:
                     continue
                 seen_templates.add(read.query_name)

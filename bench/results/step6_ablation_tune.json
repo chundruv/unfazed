@@ -1003,11 +1003,11 @@
           "gain": false
         },
         "indel_pseudo_dnms": {
-          "delta_concordant": 3,
+          "delta_concordant": 5,
           "threshold": 2,
           "bootstrap_ci95": [
-            -2.0,
-            10.0
+            -1.0,
+            13.0
           ],
           "delta_discordant": -1,
           "gain": false
@@ -1047,18 +1047,18 @@
           "n_phased": 795,
           "n_concordant": 794,
           "n_discordant": 1,
-          "n_ambiguous": 38,
-          "n_unphased": 429,
+          "n_ambiguous": 39,
+          "n_unphased": 428,
           "n_missing": 0,
           "discordance_rate": 0.001258
         },
         "indel_pseudo_dnms": {
           "n_total": 117,
-          "n_phased": 63,
-          "n_concordant": 63,
+          "n_phased": 65,
+          "n_concordant": 65,
           "n_discordant": 0,
-          "n_ambiguous": 5,
-          "n_unphased": 49,
+          "n_ambiguous": 4,
+          "n_unphased": 48,
           "n_missing": 0,
           "discordance_rate": 0.0
         },
@@ -1093,14 +1093,14 @@
       },
       "per_stratum": {
         "snv_pseudo_dnms": {
-          "delta_concordant": 17,
+          "delta_concordant": 22,
           "threshold": 8,
           "bootstrap_ci95": [
-            0.0,
-            50.0
+            -1.0,
+            63.0
           ],
           "delta_discordant": 0,
-          "gain": true
+          "gain": false
         },
         "indel_pseudo_dnms": {
           "delta_concordant": 1,
@@ -1148,13 +1148,13 @@
       "candidate_counts": {
         "snv_pseudo_dnms": {
           "n_total": 1262,
-          "n_phased": 805,
-          "n_concordant": 804,
+          "n_phased": 810,
+          "n_concordant": 809,
           "n_discordant": 1,
-          "n_ambiguous": 23,
-          "n_unphased": 434,
+          "n_ambiguous": 17,
+          "n_unphased": 435,
           "n_missing": 0,
-          "discordance_rate": 0.001242
+          "discordance_rate": 0.001235
         },
         "indel_pseudo_dnms": {
           "n_total": 117,
@@ -2413,11 +2413,11 @@
           "gain": false
         },
         "indel_pseudo_dnms": {
-          "delta_concordant": 3,
+          "delta_concordant": 5,
           "threshold": 2,
           "bootstrap_ci95": [
-            -2.0,
-            10.0
+            -1.0,
+            13.0
           ],
           "delta_discordant": -1,
           "gain": false
@@ -2441,18 +2441,18 @@
           "n_phased": 795,
           "n_concordant": 794,
           "n_discordant": 1,
-          "n_ambiguous": 38,
-          "n_unphased": 429,
+          "n_ambiguous": 39,
+          "n_unphased": 428,
           "n_missing": 0,
           "discordance_rate": 0.001258
         },
         "indel_pseudo_dnms": {
           "n_total": 117,
-          "n_phased": 63,
-          "n_concordant": 63,
+          "n_phased": 65,
+          "n_concordant": 65,
           "n_discordant": 0,
-          "n_ambiguous": 5,
-          "n_unphased": 49,
+          "n_ambiguous": 4,
+          "n_unphased": 48,
           "n_missing": 0,
           "discordance_rate": 0.0
         },
@@ -2487,14 +2487,14 @@
       },
       "per_stratum": {
         "snv_pseudo_dnms": {
-          "delta_concordant": 17,
+          "delta_concordant": 22,
           "threshold": 8,
           "bootstrap_ci95": [
-            0.0,
-            50.0
+            -1.0,
+            63.0
           ],
           "delta_discordant": 0,
-          "gain": true
+          "gain": false
         },
         "indel_pseudo_dnms": {
           "delta_concordant": 1,
@@ -2524,13 +2524,13 @@
       "counts": {
         "snv_pseudo_dnms": {
           "n_total": 1262,
-          "n_phased": 805,
-          "n_concordant": 804,
+          "n_phased": 810,
+          "n_concordant": 809,
           "n_discordant": 1,
-          "n_ambiguous": 23,
-          "n_unphased": 434,
+          "n_ambiguous": 17,
+          "n_unphased": 435,
           "n_missing": 0,
-          "discordance_rate": 0.001242
+          "discordance_rate": 0.001235
         },
         "indel_pseudo_dnms": {
           "n_total": 117,
@@ -3464,18 +3464,18 @@
           "n_phased": 795,
           "n_concordant": 794,
           "n_discordant": 1,
-          "n_ambiguous": 38,
-          "n_unphased": 429,
+          "n_ambiguous": 39,
+          "n_unphased": 428,
           "n_missing": 0,
           "discordance_rate": 0.001258
         },
         "indel_pseudo_dnms": {
           "n_total": 117,
-          "n_phased": 63,
-          "n_concordant": 63,
+          "n_phased": 65,
+          "n_concordant": 65,
           "n_discordant": 0,
-          "n_ambiguous": 5,
-          "n_unphased": 49,
+          "n_ambiguous": 4,
+          "n_unphased": 48,
           "n_missing": 0,
           "discordance_rate": 0.0
         },
@@ -3501,13 +3501,13 @@
       "tune_counts": {
         "snv_pseudo_dnms": {
           "n_total": 1262,
-          "n_phased": 805,
-          "n_concordant": 804,
+          "n_phased": 810,
+          "n_concordant": 809,
           "n_discordant": 1,
-          "n_ambiguous": 23,
-          "n_unphased": 434,
+          "n_ambiguous": 17,
+          "n_unphased": 435,
           "n_missing": 0,
-          "discordance_rate": 0.001242
+          "discordance_rate": 0.001235
         },
         "indel_pseudo_dnms": {
           "n_total": 117,
@@ -3971,18 +3971,18 @@
           "n_phased": 795,
           "n_concordant": 794,
           "n_discordant": 1,
-          "n_ambiguous": 38,
-          "n_unphased": 429,
+          "n_ambiguous": 39,
+          "n_unphased": 428,
           "n_missing": 0,
           "discordance_rate": 0.001258
         },
         "indel_pseudo_dnms": {
           "n_total": 117,
-          "n_phased": 63,
-          "n_concordant": 63,
+          "n_phased": 65,
+          "n_concordant": 65,
           "n_discordant": 0,
-          "n_ambiguous": 5,
-          "n_unphased": 49,
+          "n_ambiguous": 4,
+          "n_unphased": 48,
           "n_missing": 0,
           "discordance_rate": 0.0
         },
@@ -4006,13 +4006,13 @@
       "tune_counts": {
         "snv_pseudo_dnms": {
           "n_total": 1262,
-          "n_phased": 805,
-          "n_concordant": 804,
+          "n_phased": 810,
+          "n_concordant": 809,
           "n_discordant": 1,
-          "n_ambiguous": 23,
-          "n_unphased": 434,
+          "n_ambiguous": 17,
+          "n_unphased": 435,
           "n_missing": 0,
-          "discordance_rate": 0.001242
+          "discordance_rate": 0.001235
         },
         "indel_pseudo_dnms": {
           "n_total": 117,
@@ -4271,7 +4271,7 @@
     }
   ],
   "meta": {
-    "utc": "2026-11-29T12:45:15+00:00",
+    "utc": "2026-11-29T13:28:16+00:00",
     "splits_computed": [
       "tune"
     ],
@@ -4286,8 +4286,8 @@
     "python": "3.12.8",
     "provenance": {
       "unfazed_version": "1.0.3",
-      "unfazed_source_sha256": "ce583804c013da9c157041dde3d16df53f39e7a3eb06d3b1709e856650e6c7a6",
-      "git_commit": "c8c5bf7a9d52838d0d1d54cab5a937f7962e762a",
+      "unfazed_source_sha256": "58019a884c73b0237f7a6276d12415095af8a75d812a7c1ca9dd52b2bbcaf0af",
+      "git_commit": "f3e557a2dbdfc9a6d1df00ae45fe5fd5bea2dc68",
       "unfazed_dir_dirty": true,
       "python": "3.12.8",
       "pysam": "0.22.1",

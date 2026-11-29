@@ -728,6 +728,160 @@ def test_joint_polarity_ratio_rejects_split_site():
     }
 
 
+# ------------------------------------------------------------- review round: template-level fixes
+SITE = {"pos": 1075, "ref_allele": "A", "alt_allele": "G", "alt_parent": "DAD", "ref_parent": "MOM"}
+
+
+def _ov_pair(h, q, r_base, m_base, r_flag=99, m_flag=147, r_pos=1000, m_pos=1050):
+    """Overlapping pair covering 1075 (read qpos 75, mate qpos 25)."""
+    r = _seg(h, q, r_flag, r_pos, _base_seq(100, {1075 - r_pos: r_base}), mpos=m_pos, tlen=150)
+    m = _seg(h, q, m_flag, m_pos, _base_seq(100, {1075 - m_pos: m_base}), mpos=r_pos, tlen=-150)
+    return r, m
+
+
+def test_informative_site_consensus_for_overlapping_mates():
+    import unfazed.snv_phaser as u_snv
+    import unfazed.sv_phaser as u_sv
+
+    h = _hdr()
+    disc_r, disc_m = _ov_pair(h, "disc", "G", "A")   # mates disagree at the informative site
+    agree_r, agree_m = _ov_pair(h, "agree", "G", "G")
+    reads = {"alt": [disc_r, disc_m, agree_r, agree_m], "ref": []}
+    matches = match_informative_sites(reads, [SITE])   # legacy: one match per segment
+    ov = PhasingConfig(heuristics={"overlapping-pairs": True})
+    for mod in (u_snv, u_sv):
+        legacy = mod.phase_by_reads(matches)
+        assert {r.query_name for r, _ in legacy["DAD"]} == {"disc", "agree"}
+        assert {r.query_name for r, _ in legacy["MOM"]} == {"disc"}   # votes for both parents
+        got = mod.phase_by_reads(matches, config=ov, reads=reads)
+        assert [r.query_name for r, _ in got["DAD"]] == ["agree"]       # credited once
+        assert got["MOM"] == []
+
+
+def test_overlapping_pairs_require_fr_at_het_sites_and_dnm(tmp_path):
+    h = _hdr()
+    seed_r = _seg(h, "seed", 99, 1000, _base_seq(100, {75: "G"}), mpos=1400, tlen=500)
+    seed_m = _seg(h, "seed", 147, 1400, "A" * 100, mpos=1000, tlen=-500)
+    fr_r, fr_m = _ov_pair(h, "fr", "G", "G", r_pos=1020, m_pos=1050)
+    ff_r, ff_m = _ov_pair(h, "ff", "G", "G", r_flag=0x1 | 0x40, m_flag=0x1 | 0x80, r_pos=1030, m_pos=1060)
+    bam = _write_bam(tmp_path / "ovhet.bam", [seed_r, seed_m, fr_r, fr_m, ff_r, ff_m])
+    het = [{"pos": 1075, "ref_allele": "A", "alt_allele": "G"}]
+    region = {"chrom": "22", "start": 2000, "end": 2001}
+    with pysam.AlignmentFile(bam) as bf:
+        seeds = [r for r in bf.fetch("22", 999, 1001) if r.query_name == "seed"]
+        seeds.append(bf.mate(seeds[0]))
+        legacy = u_rc.group_reads_by_haplotype(bf, region, {"alt": seeds, "ref": []}, het, 0, 500.0,
+                                               config=PhasingConfig())
+        assert {r.query_name for r in legacy["alt"]} == {"seed"}     # overlapping pairs rejected
+        on = u_rc.group_reads_by_haplotype(bf, region, {"alt": seeds, "ref": []}, het, 0, 500.0,
+                                           config=PhasingConfig(heuristics={"overlapping-pairs": True}))
+        # FR pair joins once (both mates listed once); the tandem FF pair is rejected.
+        assert sorted(r.query_name for r in on["alt"]) == ["fr", "fr", "seed", "seed"]
+
+    # At the DNM: an overlapping FF pair showing the alt allele is not accepted.
+    ff_bam = _write_bam(tmp_path / "ffdnm.bam", list(_ov_pair(h, "ff2", "G", "G", r_flag=0x1 | 0x40,
+                                                                 m_flag=0x1 | 0x80)))
+    dnm = {"chrom": "22", "start": 1075, "end": 1076}
+    out, _ = collect_reads_snv(ff_bam, dnm, [], "A", "G", None, True, 500.0, 1000, 3, 1, 20, 151, 5,
+                               config=_cfg(heuristics={"overlapping-pairs": True}))
+    assert out == {"alt": [], "ref": []}
+
+
+def test_connect_reads_checks_quality_on_the_covering_mate():
+    h = _hdr()
+    site = {"pos": 1050, "ref_allele": "A", "alt_allele": "G"}
+    finder = _seg(h, "f", 99, 1000, _base_seq(100, {50: "G"}))
+    # Template stored as [R2, R1] where only R1 covers the site.
+    r1 = _seg(h, "n", 99, 1010, _base_seq(100, {40: "G"}))
+    r2 = _seg(h, "n", 147, 2000, "A" * 100)
+    fetched = {"f": [finder, _seg(h, "f", 147, 3000, "A" * 100)], "n": [r2, r1]}
+    cfg = PhasingConfig(heuristics={"overlapping-pairs": True})
+    grouped = u_rc.connect_reads({"alt": {"f"}, "ref": set()}, {"f": [site]}, {1050: ["f", "n"]},
+                                 {"alt": [["f", -1]], "ref": []}, fetched, 20, 151,
+                                 observe_fn=lambda r, m, p: observe_base(r, m, p, 1, cfg),
+                                 legacy_bq_check=True)
+    assert grouped["alt"] == {"f", "n"}
+    disc = {"f": fetched["f"], "n": list(_ov_pair(h, "n", "G", "A", r_pos=1000, m_pos=1025))}
+    grouped2 = u_rc.connect_reads({"alt": {"f"}, "ref": set()}, {"f": [site]}, {1050: ["f", "n"]},
+                                  {"alt": [["f", -1]], "ref": []}, disc, 20, 151,
+                                  observe_fn=lambda r, m, p: observe_base(r, m, p, 1, cfg),
+                                  legacy_bq_check=True)
+    assert grouped2["alt"] == {"f"}    # mates disagree at the bridging site
+
+
+def test_multisnp_is_template_level_and_drops_unusable_sites():
+    h = _hdr()
+    s1 = {"pos": 1020, "ref_allele": "A", "alt_allele": "G", "alt_parent": "DAD", "ref_parent": "MOM"}
+    s2 = {"pos": 1320, "ref_allele": "A", "alt_allele": "T", "alt_parent": "DAD", "ref_parent": "MOM"}
+    cfg = PhasingConfig(heuristics={"multisnp-allele-check": True})
+    # R1 shows ALT at s1 (DAD); R2 shows REF at s2 (MOM): the template is on both.
+    r1 = _seg(h, "x", 99, 1000, _base_seq(100, {20: "G"}), mpos=1300)
+    r2 = _seg(h, "x", 147, 1300, _base_seq(100, {20: "A"}), mpos=1000)
+    assert match_informative_sites({"alt": [r1, r2], "ref": []}, [s1, s2], config=cfg)["alt"] == []
+    # s2 at qpos 2 of the mate fails the margin rule: not emitted, so never credited.
+    m2 = _seg(h, "y", 147, 1318, _base_seq(100, {2: "T"}), mpos=1000)
+    y1 = _seg(h, "y", 99, 1000, _base_seq(100, {20: "G"}), mpos=1318)
+    got = match_informative_sites({"alt": [y1, m2], "ref": []}, [s1, s2], config=cfg)["alt"]
+    assert len(got) == 1 and [s["pos"] for s in got[0]["matches"]] == [1020]
+
+
+def test_indel_cigar_template_rules_and_shifted_snv_window(tmp_path):
+    h = _hdr()
+    ref = _ref_map()
+    norm = (1025, "", "CA", "ins")
+    tract = repeat_tract(ref, 1025, "CA", "ins")
+    alt_short = _indel_read(h, ins_at=1025, ins_seq="CA", start=1000, end=1030, q="t")
+    other = _indel_read(h, del_at=1035, del_len=2, start=1031, end=1080, q="t")
+    span_ref = _indel_read(h, start=1000, end=1052, q="t")
+    beyond = _seg(h, "t", 147, 1300, "A" * 100)
+    assert _indel_segment_call(alt_short, norm, tract, ref, 20) == "alt"
+    assert _indel_segment_call(other, norm, tract, ref, 20) == "other"
+    assert u_rc.indel_cigar_call(alt_short, other, norm, tract, ref, None) is None   # other indel
+    assert u_rc.indel_cigar_call(alt_short, beyond, norm, tract, ref, None) == "alt"
+    assert u_rc.indel_cigar_call(alt_short, span_ref, norm, tract, ref, None) is None  # conflict
+
+    # Shared prefix trimmed from an SNV: AAAAAT>AAAAAG at 1000 is T>G at 1005. A read
+    # starting at 1001 covers 1005 at qpos 4 but misses the anchor window [999, 1001).
+    r = _seg(h, "s", 99, 1001, _base_seq(100, {4: "G"}), mpos=1400, tlen=500)
+    m = _seg(h, "s", 147, 1400, "A" * 100, mpos=1001, tlen=-500)
+    bam = _write_bam(tmp_path / "pref.bam", [r, m])
+    region = {"chrom": "22", "start": 1000, "end": 1006}
+    args = (bam, region, [], "AAAAAT", "AAAAAG", None, True, 500.0, 1000, 3, 1, 20, 151, 5)
+    out, _ = collect_reads_snv(*args, config=_cfg(heuristics={"indel-cigar": True}))
+    assert [x.query_name for x in out["alt"]] == ["s", "s"]
+
+
+def test_minimal_period_needs_whole_units_and_del_tract_without_inner_bases():
+    assert minimal_period("ACA") == 3 and minimal_period("ACAC") == 2 and minimal_period("AAAA") == 1
+    ref = _ref_map()
+    gapped = {k: v for k, v in ref.items() if not 1024 <= k < 1026}   # deleted bases unknown
+    assert repeat_tract(gapped, 1024, "AC", "del") == (1020, 1032)
+
+
+def test_primary_mate_pool_and_fallback_agree_on_overlap(tmp_path):
+    h = _hdr()
+    read = _seg(h, "q", 99, 1000, "A" * 100, mpos=1300, tlen=301)
+    one_bp = _seg(h, "q", 147, 1300, "A", cigar=[(0, 1)], mpos=1000, tlen=-301)
+    bam = _write_bam(tmp_path / "onebp.bam", [read, one_bp])
+    with pysam.AlignmentFile(bam) as bf:
+        r1 = next(r for r in bf.fetch("22", 1000, 1001) if r.flag == 99)
+        pool = ReadWindowPool.from_intervals(bf, "22", [(999, 1001)], pad=600)
+        assert pool.mate(r1, primary_only=True).reference_start == 1300   # 1 bp record at mpos
+        assert primary_mate(bf, r1).reference_start == 1300
+    # A primary mate record that starts after mpos does not overlap it: both refuse.
+    read2 = _seg(h, "z", 99, 1000, "A" * 100, mpos=1290, tlen=400)
+    late = _seg(h, "z", 147, 1300, "A" * 100, mpos=1000, tlen=-400)
+    bam2 = _write_bam(tmp_path / "late.bam", [read2, late])
+    with pysam.AlignmentFile(bam2) as bf:
+        z1 = next(r for r in bf.fetch("22", 1000, 1001) if r.flag == 99)
+        pool = ReadWindowPool.from_intervals(bf, "22", [(999, 1001)], pad=600)
+        with pytest.raises(ValueError):
+            pool.mate(z1, primary_only=True)
+        with pytest.raises(ValueError):
+            primary_mate(bf, z1)
+        assert pool.mate(z1).reference_start == 1300                       # legacy semantics
+
+
 # ------------------------------------------------------------- reporting
 def test_strict_ambig_both():
     rec = {

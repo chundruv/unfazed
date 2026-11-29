@@ -418,10 +418,14 @@ def rotate_left(seq: str, k: int) -> str:
 
 
 def minimal_period(seq: str) -> int:
-    """Smallest p >= 1 with seq[i] == seq[i - p] for all i >= p (len(seq) if aperiodic)."""
+    """Smallest repeat unit length p: ``seq`` is a whole number of copies of seq[:p].
+
+    The divisibility requirement matters for indels: inserting "ACA" into an AC
+    repeat is not a tandem expansion, so its unit is the whole sequence.
+    """
     n = len(seq)
     for p in range(1, n + 1):
-        if all(seq[i] == seq[i - p] for i in range(p, n)):
+        if n % p == 0 and all(seq[i] == seq[i - p] for i in range(p, n)):
             return p
     return max(1, n)
 

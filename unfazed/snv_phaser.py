@@ -7,7 +7,11 @@ from typing import Dict, FrozenSet, Optional
 from . import read_collector
 from .informative_site_finder import SITE_FINDING_SKIP_REASONS, autophaseable, find
 from .read_collector import bam_has_contig, collect_reads_snv
-from .site_searcher import match_informative_sites
+from .site_searcher import (
+    match_informative_sites,
+    phase_matches_by_template,
+    template_site_mode,
+)
 from .utils import (
     DEFAULT_FIXES,
     HET,
@@ -19,21 +23,21 @@ from .utils import (
     VariantProcessingError,
     build_record_key,
     format_variant_key,
-    heuristic_on,
     is_autophaseable,
-    observe_base,
     ref_to_query_pos,
     sort_site_strings,
 )
 
 
-def phase_by_reads(matches, config: Optional[PhasingConfig] = None):
+def phase_by_reads(matches, config: Optional[PhasingConfig] = None, reads=None):
     """Credit each informative-site observation to a parent.
 
-    With site-base-quality the base must pass ``observe_base`` (BQ and read-end
-    margins); otherwise the raw aligned base is used, as in v1.0.3.
+    With site-base-quality, overlapping-pairs or multisnp-allele-check on, sites
+    are read per template via ``observe_base`` (``phase_matches_by_template``);
+    otherwise each segment's raw aligned base is used, as in v1.0.3.
     """
-    site_bq = heuristic_on(config, "site-base-quality")
+    if template_site_mode(config):
+        return phase_matches_by_template(matches, config, reads)
     origin_parent_data = {}
 
     for ref_alt in matches:
@@ -43,15 +47,10 @@ def phase_by_reads(matches, config: Optional[PhasingConfig] = None):
                 if len(origin_parent_data) == 0:
                     origin_parent_data[match["ref_parent"]] = []
                     origin_parent_data[match["alt_parent"]] = []
-                if site_bq:
-                    kid_allele = observe_base(read, None, match["pos"], 1, config)
-                    if kid_allele is None:
-                        continue
-                else:
-                    read_pos = ref_to_query_pos(read, match["pos"])
-                    if read_pos is None:
-                        continue
-                    kid_allele = read.query_sequence[read_pos]
+                read_pos = ref_to_query_pos(read, match["pos"])
+                if read_pos is None:
+                    continue
+                kid_allele = read.query_sequence[read_pos]
 
                 read_origin = ""
                 if kid_allele == match["ref_allele"]:
@@ -237,7 +236,7 @@ def _phase_one_snv(
                 skip_recorder.record("no_overlapping_reads", variant_key=vkey)
             return None
 
-        counts = phase_by_reads(matches, config=config)
+        counts = phase_by_reads(matches, config=config, reads=dnm_reads)
         if dad_id in counts:
             dad_informative_sites = sort_site_strings(
                 {str(c[1]) for c in counts[dad_id]}
