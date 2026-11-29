@@ -18,7 +18,7 @@
 - `bench/make_synthetic_cohort.py` — Builds local/CI synthetic multi-trio cohorts in `bench/work/synthetic_cohort/` (git-ignored).
 - `bench/profile.sh` — Measures warm/cold page-cache runtime, `-t 1/2/4` scaling, `/usr/bin/time` RSS and context switches, I/O wait proxy, `cProfile` hotspots, and `S1` I/O operation counts.
 - `bench/results/` — Recorded baseline evaluations and profiles (`step1_unmodified_suite.json`, `v1.0.3_truth_full.json`, `v1.0.3_truth_15x.json`, `v1.0.3_baseline_repro.json`, `v1.0.3_profile.json`), plus per-step records: `step3_site_finder_bench.json` (`samples=` timings, 1,020-SV cohort) and `step3_truth_full.json` (tune evaluation of the Step 3 code at `-t 2`; its item outcomes equal v1.0.3's, checked by `test_step3_tune_truth_outcomes_equal_v103`), and `step6_ablation_tune.json` (pre-registered tune-only heuristic ablation, see below).
-- `bench/results/sealed/` — v1.0.3 hold-out aggregates for the Step 8 `A4` gate (`v1.0.3_holdout_{full,15x}.json`). **Do not open or read these before Step 8.**
+- `bench/results/sealed/` — hold-out aggregates and per-item SHA-256 commitments: the v1.0.3 `A4` reference (`v1.0.3_holdout_{full,15x}.json`) and the single Step 8 run (`v2.0.0_holdout_{full,15x}.json`, `step8_all_off_holdout_{full,15x}.json`). The hold-out blocks have now been used once; any further selection must not look at them.
 
 ---
 
@@ -57,7 +57,7 @@
 
 ## v1.0.3 Truth Baseline (`bench/results/v1.0.3_truth_*.json`)
 
-Exclusion rules SHA-256: `bc287445863aadd15a535d2a50ebc684ede691cc1e91f3f7c1aa3272b45d5fea`. Tune blocks only; hold-out numbers are sealed in `bench/results/sealed/` until Step 8.
+Exclusion rules SHA-256: `bc287445863aadd15a535d2a50ebc684ede691cc1e91f3f7c1aa3272b45d5fea`. Tune blocks only; the v1.0.3 hold-out numbers are in `bench/results/sealed/` and in the Step 8 section below.
 
 | Track | Run | Stratum | Phased / Total | Yield | Concordant | Discordant | Ambiguous |
 |---|---|---|---:|---:|---:|---:|---:|
@@ -143,7 +143,7 @@ Then gate it in Python with `check_a1_gate(step5, v103)` or `check_a2_or_a4_gate
 .venv/bin/python -m bench.truth.ablate --jobs 9    # 31 configurations (run time not recorded); writes step6_ablation_tune.json
 ```
 
-`bench/truth/ablate.py` holds the pre-registered rule as constants (switch order, the four safety switches, gain = Δ`n_concordant` ≥ max(2, ⌈1% of the current set's `n_phased`⌉) in some stratum with paired block-bootstrap 95% lower bound ≥ 0, safety = no stratum loses a concordant call or gains a discordant one, and A2 against the current set). It phases only tune rows (inputs are subset before phasing), refuses to decide unless the all-off run equals `step5_truth_full.json` item for item, and records A2 against Step 5 for every cumulative state. Marginal runs and the two template-chaining parameter variants are descriptive only. Defaults stay off until Step 8.
+`bench/truth/ablate.py` holds the pre-registered rule as constants (switch order, the four safety switches, gain = Δ`n_concordant` ≥ max(2, ⌈1% of the current set's `n_phased`⌉) in some stratum with paired block-bootstrap 95% lower bound ≥ 0, safety = no stratum loses a concordant call or gains a discordant one, and A2 against the current set). It phases only tune rows (inputs are subset before phasing), refuses to decide unless the all-off run equals `step5_truth_full.json` item for item, and records A2 against Step 5 for every cumulative state. Marginal runs and the two template-chaining parameter variants are descriptive only. Step 8 turned the selected switches on by default; every ablation job sets all fifteen switches explicitly, so its all-off baseline is still all off.
 
 Recorded result (`bench/results/step6_ablation_tune.json`, tune blocks, full depth). The JSON was regenerated after the review-round fixes (template-level reads for overlapping pairs and the multi-SNP check, FR-only overlapping pairs, `indel-cigar` template rules and shifted SNV window, exact-overlap `primary-mate`); every decision and count was identical to the first run:
 
@@ -158,12 +158,27 @@ Recorded result (`bench/results/step6_ablation_tune.json`, tune blocks, full dep
 - **Rejected, no qualifying gain:** `sv-banned-reads`, `sv-pair-model`, `cnv-kid-quality`, `overlapping-pairs`, `template-chaining` (pre-registered defaults: bridge MAPQ 20, minimum support 2, no hop limit).
 - **Descriptive only:** the template-chaining variant with minimum support 1 and at most 2 hops gives SNV `804 / 0` of `804` (+17 concordant, −1 discordant, bootstrap 95% CI of the gain [1, 46]) and removes the INDEL discordant call. Under the pre-registered rule it is not selected; adopting it would be a human decision at Step 8, not a re-selection.
 
-### Step 8 only: unsealing the hold-out
+### Step 8: freeze, single hold-out run, release 2.0.0
+
+`bench/truth/release_gate.py` runs the three Step 8 stages; nothing in `eval_truth.py`, `rules.py` or the truth data changed.
 
 ```bash
-.venv/bin/python -m bench.truth.eval_truth --unseal-holdout \
-    --holdout-out bench/results/sealed/v2.0.0_holdout_full.json \
-    --out bench/results/v2.0.0_truth_full.json
+.venv/bin/python -m bench.truth.release_gate verify-v103  # ~40 min; v1.0.3 (git 2d5c57c) reproduces the sealed A4 reference
+.venv/bin/python -m bench.truth.release_gate precheck     # tune only: shipped defaults = ablation selection; all-off = Step 5
+.venv/bin/python -m bench.truth.release_gate unseal       # the single hold-out run; refuses to run twice
 ```
 
-`--unseal-holdout` writes the hold-out and `all` splits to `--holdout-out` (never printed) and stamps a UTC time and config hash in `meta.holdout_unsealed`. Per-item hold-out outcomes are replaced by a SHA-256 commitment unless `--holdout-item-outcomes` is given. Re-running v1.0.3 at Step 8 must reproduce the commitment in `bench/results/sealed/v1.0.3_holdout_full.json`.
+- **Frozen vector.** `DEFAULT_HEURISTICS` turns on exactly `selected_switches` from `step6_ablation_tune.json`: `cigar-qc`, `primary-mate`, `indel-cigar`, `max-reads`. The descriptive `template-chaining` variant (support 1, 2 hops) is not adopted.
+- **Precheck** (`step8_tune_precheck.json`, no hold-out data): the shipped defaults reproduce the ablation's selected-state tune counts, and an explicit all-off run equals `step5_truth_full.json` item for item.
+- **Hold-out run** (`step8_release_gate.json`): the shipped defaults (`python -m unfazed`) and an all-switches-off driver (the Step 5 reference) on the full-depth track (gated) and the 15x track (descriptive), all at `-t 1`, `PYTHONHASHSEED=0`. Before any hold-out number is used, the all-off tune view must equal Step 5 and the frozen tune view must equal the ablation. `check_a2_or_a4_gate` is applied unchanged: A2 = 2.0.0 vs all-off, A4 = 2.0.0 vs sealed v1.0.3, A4-fallback = all-off vs v1.0.3. Hold-out files (`sealed/v2.0.0_holdout_{full,15x}.json`, `sealed/step8_all_off_holdout_{full,15x}.json`) hold aggregates and a SHA-256 commitment, no per-item outcomes; the tune views are `v2.0.0_truth_{full,15x}.json` and `step8_all_off_truth_{full,15x}.json`.
+- **Verdict: ship the frozen switches** (A2 and A4 pass on every gated stratum; A4-fallback also passes).
+
+| Hold-out stratum (full depth) | v1.0.3 conc / disc of phased | Step 5 (all off) | 2.0.0 | Rule |
+|---|---:|---:|---:|---|
+| `snv_pseudo_dnms` | `960 / 0` of `960` (of `1521`) | `960 / 0` of `960` | `960 / 0` of `960` | rate |
+| `indel_pseudo_dnms` | `85 / 1` of `86` (of `144`) | `85 / 1` of `86` | `90 / 1` of `91` | count |
+| `sv_events` | `7 / 0` of `7` (of `13`) | `7 / 0` of `7` | `7 / 0` of `7` | count |
+
+2.0.0 hold-out yield (Wilson / block-bootstrap 95% CI): SNV `0.631` (`[0.607, 0.655]` / `[0.489, 0.711]`), INDEL `0.632` (`[0.551, 0.706]` / `[0.500, 0.791]`), SV `0.538` (`[0.291, 0.768]` / `[0.222, 0.818]`). Descriptive 15x hold-out: INDEL `79 / 2` of `81` (v1.0.3 `76 / 3` of `79`), SNV and SV equal to v1.0.3. The SV breakdowns by parental genotype and by type are equal for v1.0.3, Step 5 and 2.0.0 at full depth (the only DUP event is a tune event and stays unphased).
+
+Goldens: the 2.0.0 defaults change no row of the 16 frozen in-repo cells; the five VCF cells differ from Step 5 only in the `##unfazed=` version line (`test/golden/expected/step8_golden_diff.json`, refreshed with `test/golden/refresh_goldens.py`). With every switch off, the 16 cells still equal the Step 5 outputs (`test/unit/test_release.py`).

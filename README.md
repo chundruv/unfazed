@@ -23,7 +23,7 @@ Unfazed also applies an additional phasing technique to copy-number variants (CN
 Variants which lie on the X chromosome in male samples can generally be automatically phased to the mother and those from the Y can be phased to the father. The pseudoautosomal region (PAR) is the exception, where the X and Y are indistinguishable. Unfazed will therefore perform read-based or allele-balance phasing for PAR variants but will automatically phase other sex chromosome variants in males. This requires genome build information which is specified via the `--build` parameter. Build defaults to build 38 and works for HG38 and GRCh38. Note that only human genome builds 19/37 and 38 are supported for special sex-chromosome phasing.
 
 ## How to use it 
-Unfazed is available for install from conda. Requires at least Python 3.5.
+Unfazed is available for install from conda. Version 2.0.0 is tested with Python 3.12 (pysam 0.22.1, cyvcf2 0.31.0, numpy 1.26.4); see `CHANGELOG.md` for what changed since 1.0.3.
 
 `conda install -c bioconda unfazed `
 
@@ -32,26 +32,28 @@ Unfazed is available for install from conda. Requires at least Python 3.5.
   
   ```
 
-UNFAZED v1.0.2
-usage: unfazed [-h] [-v] -d DNMS -s SITES -p PED [-b BAM_DIR] [--bam-pairs [BAM_PAIRS [BAM_PAIRS ...]]] [-t THREADS] [-o {vcf,bed}] [--include-ambiguous] [--verbose]
+UNFAZED v2.0.0
+usage: unfazed [-h] [-v] -d DNMS -s SITES -p PED [-b BAM_DIR] [--bam-pairs [BAM_PAIRS ...]] [-t THREADS] [-o {vcf,bed}] [--include-ambiguous] [--verbose]
                [--outfile OUTFILE] [-r REFERENCE] -g {37,38,na} [--no-extended] [--multiread-proc-min MULTIREAD_PROC_MIN] [-q] [--min-gt-qual MIN_GT_QUAL]
                [--min-depth MIN_DEPTH] [--ab-homref AB_HOMREF] [--ab-homalt AB_HOMALT] [--ab-het AB_HET] [--evidence-min-ratio EVIDENCE_MIN_RATIO]
-               [--search-dist SEARCH_DIST] [--insert-size-max-sample INSERT_SIZE_MAX_SAMPLE] [--min-map-qual MIN_MAP_QUAL] [--stdevs STDEVS] [--readlen READLEN]
-               [--split-error-margin SPLIT_ERROR_MARGIN] [--max-reads MAX_READS]
+               [--search-dist SEARCH_DIST] [--insert-size-max-sample INSERT_SIZE_MAX_SAMPLE] [--min-map-qual MIN_MAP_QUAL] [--stdevs STDEVS]
+               [--readlen READLEN] [--split-error-margin SPLIT_ERROR_MARGIN] [--max-reads MAX_READS] [--checkpoint-dir CHECKPOINT_DIR]
+               [--on-error {abort,skip}]
 
-optional arguments:
+options:
   -h, --help            show this help message and exit
-  -v, --version         Installed version (1.0.2)
-  -d DNMS, --dnms DNMS  valid VCF OR BED file of the DNMs of interest> If BED, must contain chrom, start, end, kid_id, var_type columns (default: None)
+  -v, --version         Installed version (2.0.0)
+  -d DNMS, --dnms DNMS  valid VCF OR BED file of the DNMs of interest. If BED, must contain chrom, start, end, kid_id, var_type columns (INDEL BED convention:
+                        0-based anchor start = variant.start, end = start + len(REF)) (default: None)
   -s SITES, --sites SITES
                         sorted/bgzipped/indexed VCF/BCF file of SNVs to identify informative sites. Must contain each kid and both parents (default: None)
   -p PED, --ped PED     ped file including the kid and both parent IDs (default: None)
   -b BAM_DIR, --bam-dir BAM_DIR
-                        directory where bam/cram files (named {sample_id}.bam or {sample_id}.cram) are stored for offspring. If not included, --bam-pairs must be set
-                        (default: None)
-  --bam-pairs [BAM_PAIRS [BAM_PAIRS ...]]
-                        space-delimited list of pairs in the format {sample_id}:{bam_path} where {sample_id} matches an offspring id from the dnm file. Can be used with
-                        --bam-dir arg, must be used in its absence (default: None)
+                        directory where bam/cram files (named {sample_id}.bam or {sample_id}.cram) are stored for offspring. If not included, --bam-pairs must
+                        be set (default: None)
+  --bam-pairs [BAM_PAIRS ...]
+                        space-delimited list of pairs in the format {sample_id}:{bam_path} where {sample_id} matches an offspring id from the dnm file. Can be
+                        used with --bam-dir arg, must be used in its absence (default: None)
   -t THREADS, --threads THREADS
                         number of threads to use (default: 2)
   -o {vcf,bed}, --output-type {vcf,bed}
@@ -62,8 +64,8 @@ optional arguments:
   -r REFERENCE, --reference REFERENCE
                         reference fasta file (required for crams) (default: None)
   -g {37,38,na}, --build {37,38,na}
-                        human genome build, used to determine sex chromosome pseudoautosomal regions. If `na` option is chosen, sex chromosomes will not be auto-phased.
-                        HG19/GRCh37 interchangeable (default: None)
+                        human genome build, used to determine sex chromosome pseudoautosomal regions. If `na` option is chosen, sex chromosomes will not be
+                        auto-phased. HG19/GRCh37 interchangeable (default: None)
   --no-extended         do not perform extended read-based phasing (default True) (default: False)
   --multiread-proc-min MULTIREAD_PROC_MIN
                         no-op, kept for compatibility: informative sites are always found in one interval-merged pass over the sites file (default: 1000)
@@ -78,7 +80,7 @@ optional arguments:
                         allele balance range for homozygous alternate informative sites (default: 0.8:1.0)
   --ab-het AB_HET       allele balance range for heterozygous informative sites (default: 0.2:0.8)
   --evidence-min-ratio EVIDENCE_MIN_RATIO
-                        minimum ratio of evidence for a parent to provide an unambiguous call. Default 10:1 (default: 10)
+                        minimum ratio of evidence for a parent to provide an unambiguous call. Default 10:1 (default: 10.0)
   --search-dist SEARCH_DIST
                         maximum search distance from variant for informative sites (in bases) (default: 5000)
   --insert-size-max-sample INSERT_SIZE_MAX_SAMPLE
@@ -90,7 +92,14 @@ optional arguments:
   --split-error-margin SPLIT_ERROR_MARGIN
                         margin of error for the location of split read clipping in bases (default: 5)
   --max-reads MAX_READS
-                        maximum number of reads to collect for phasing a single variant (default: 100)
+                        maximum templates kept per locus, chosen by the lowest crc32 of the read name; for SVs the cap applies after filtering to supporting
+                        reads (default: 100)
+  --checkpoint-dir CHECKPOINT_DIR
+                        directory for per-chunk result shards and manifest.json; a re-run with the same inputs and options reuses finished chunks. Nothing is
+                        written to disk for checkpointing when unset (default: None)
+  --on-error {abort,skip}
+                        on an unexpected error while processing a variant: abort the run, or skip that variant and record the exception class in the skip
+                        summary (default: abort)
 ```
 
 Many of the above optional arguments consist of options for user-defined deviation from tested defaults. For example, the `--stdevs` options allow a user to alter the definition of a discordant read. By default, it is defined as a paired-end read in which the insert size is greater than 3 standard deviations above the mean, and where mean is calculated from the first million reads in an alignment file, excluding the top 0.5%. A user can decide to alter the number of standard deviations for greater or lesser sensitivity to discordant pairs, but the set defaults are used for all testing and are generally recommended.
@@ -126,9 +135,11 @@ Unfazed will accept as input either a valid VCF file of _de novo_ variants or a 
 
 ### VCF annotations
 Unfazed adds two tags to the FORMAT field of the VCF.
-* UOPS: support for the UOP call (count of informative sites)
+* UOPS: support for the UOP call (count of informative sites; for UET 2, the number of distinct sites across both evidence types)
 * UET: evidence type(s) for the UOP call, which may be 0 (readbacked), 1 (allele-balance, for CNVs only), 2 (both readbacked and allele-balance), 3 (ambiguous-
-readbacked), 4 (ambiguous-allele-balance), 5 (ambiguous-both), -1 (missing).
+readbacked), 4 (ambiguous-allele-balance), 5 (ambiguous-both, including read-backed and allele-balance evidence that disagree), 6 (auto-phased sex-chromosome variant in a male), -1 (missing).
+
+It also adds two header lines: `##unfazed=<version>. ...` and `##unfazedDeps=` with the pysam, cyvcf2 and numpy versions used.
 
 #### Important notes:
 * Unfazed replaces `/` with `|` in the GT tag for phased variants to indicate phasing, following the phase order paternal|maternal.
@@ -201,8 +212,12 @@ Evidence counts and types in BED output match those in VCF output.
 **Ambiguous results** derive from inconsistent phasing (different parent of origin indicated by different informative sites or reads. These may indicate sequencing errors or mosaic events and will *not* be reported unless the `--include-ambiguous` argument is included.
 
 ## Performance
+**2.0.0 on the in-repo truth set** (NA12878 chr22 slice at ~32x; leave-one-out SNV/INDEL pseudo-DNMs and Mendelian-informative inherited SVs; 40 hold-out blocks never used for tuning): SNV `960 / 960` phased calls correct (`960 / 1521` phased), INDEL `90 / 91` (`91 / 144` phased; v1.0.3 `85 / 86` of `86 / 144`), SV events `7 / 7` (`7 / 13` phased). Details, confidence intervals and the descriptive 15x track are in `CHANGELOG.md` and `bench/results/step8_release_gate.json`. These are in-repo figures, not production estimates.
+
 Many variants lack informative sites and are therefore can't be phased. Unfazed also makes no attempt to phase multiallelic sites (which should be very rare among _de novo_ calls). Generally a little under 30% of _de novo_ SNVs/INDELs are phaseable via unfazed, and about 50% of CNV/SV variants. These results may very by quite a bit, depending on the factors like the types of variants. For example, INDELs caused by short tandem repeats are less likely to accurately phase than other INDELs. Large CNVs are also more likely to phase than other SV types, as they are more likely to contain usable informative sites for allele-balance phasing. Unfazed has also been exclusively texted with relatively deep sequencing data (30x coverage or more) and will be less effective with lower depth sequencing.
 
-The runtime of unfazed is highly dependent on the size of the sites VCF, as well as the number of variants and coverage depth. A multithreaded approach is used to improve runtime; however, as the operations are bound by file IO, using more than 2 threads yields diminishing returns (and can even cause a slowdown due to race conditions). Running with 2 threads (default option) is therefore recommended. (Expert note: running with 1 thread can often produce more informative error messages in the case of a silent failure). 
+The runtime of unfazed depends on the size of the sites VCF, the number of variants and the coverage depth. Since 2.0.0, variants are processed in chunks grouped by child; with `-t` greater than 1 the chunks run in separate worker processes (threads did not scale because of Python's global interpreter lock). Output is identical for every `-t`. Each alignment file's insert-size estimate is computed once, before the chunks start, so runs over many BAMs gain less from extra workers. If you call `unfazed()` from your own Python script with more than one thread, put the call under an `if __name__ == "__main__":` guard.
 
-Unfazed was tested on a set of 29,029 _de novo_ SNVs/INDELs for a set of 603 samples in the CEPH-Utah cohort, with a set of 19,905,682 variants in the `--sites` vcf. This very large input set finished in 58.6 hours with two process threads, a total of 111.5 hours of runtime with 13.8 seconds per input variant.
+Long runs can be made resumable with `--checkpoint-dir DIR`: each finished chunk is saved there, and re-running the same command with the same inputs and options skips finished chunks. Nothing is written without the flag. By default an unexpected error in one variant stops the run and names the variant; `--on-error skip` instead skips that variant and counts it in the skip summary printed to stderr.
+
+The 1.0.x releases were tested on a set of 29,029 _de novo_ SNVs/INDELs for a set of 603 samples in the CEPH-Utah cohort, with a set of 19,905,682 variants in the `--sites` vcf. This very large input set finished in 58.6 hours with two process threads, a total of 111.5 hours of runtime with 13.8 seconds per input variant. 2.0.0 has not been re-timed on that cohort; `bench/README.md` records the in-repo and synthetic-cohort measurements, which do not represent production workloads.
