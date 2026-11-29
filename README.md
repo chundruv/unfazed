@@ -66,7 +66,7 @@ optional arguments:
                         HG19/GRCh37 interchangeable (default: None)
   --no-extended         do not perform extended read-based phasing (default True) (default: False)
   --multiread-proc-min MULTIREAD_PROC_MIN
-                        min number of variants required to perform multiple parallel reads of the sites file (default: 1000)
+                        no-op, kept for compatibility: informative sites are always found in one interval-merged pass over the sites file (default: 1000)
   -q, --quiet           no logging of variant processing data (default: False)
   --min-gt-qual MIN_GT_QUAL
                         min genotype and base quality for informative sites (default: 20)

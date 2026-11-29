@@ -132,7 +132,8 @@ def setup_args():
 
     parser.add_argument(
         "--multiread-proc-min",
-        help="min number of variants required to perform multiple parallel reads of the sites file",
+        help="no-op, kept for compatibility: informative sites are always found in one "
+        "interval-merged pass over the sites file",
         type=int,
         default=1000,
     )
