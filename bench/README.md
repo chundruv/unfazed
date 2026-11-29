@@ -17,7 +17,7 @@
   - `data/` — Frozen derived truth tables, block definitions, and `manifest.json` SHA-256 checksums.
 - `bench/make_synthetic_cohort.py` — Builds local/CI synthetic multi-trio cohorts in `bench/work/synthetic_cohort/` (git-ignored).
 - `bench/profile.sh` — Measures warm/cold page-cache runtime, `-t 1/2/4` scaling, `/usr/bin/time` RSS and context switches, I/O wait proxy, `cProfile` hotspots, and `S1` I/O operation counts.
-- `bench/results/` — Recorded baseline evaluations and profiles (`step1_unmodified_suite.json`, `v1.0.3_truth_full.json`, `v1.0.3_truth_15x.json`, `v1.0.3_baseline_repro.json`, `v1.0.3_profile.json`), plus per-step records: `step3_site_finder_bench.json` (`samples=` timings, 1,020-SV cohort) and `step3_truth_full.json` (tune evaluation of the Step 3 code at `-t 2`; its item outcomes equal v1.0.3's, checked by `test_step3_tune_truth_outcomes_equal_v103`).
+- `bench/results/` — Recorded baseline evaluations and profiles (`step1_unmodified_suite.json`, `v1.0.3_truth_full.json`, `v1.0.3_truth_15x.json`, `v1.0.3_baseline_repro.json`, `v1.0.3_profile.json`), plus per-step records: `step3_site_finder_bench.json` (`samples=` timings, 1,020-SV cohort) and `step3_truth_full.json` (tune evaluation of the Step 3 code at `-t 2`; its item outcomes equal v1.0.3's, checked by `test_step3_tune_truth_outcomes_equal_v103`), and `step6_ablation_tune.json` (pre-registered tune-only heuristic ablation, see below).
 - `bench/results/sealed/` — v1.0.3 hold-out aggregates for the Step 8 `A4` gate (`v1.0.3_holdout_{full,15x}.json`). **Do not open or read these before Step 8.**
 
 ---
@@ -136,6 +136,27 @@ bash bench/profile.sh bench/results/v1.0.3_profile.json
 ```
 
 Then gate it in Python with `check_a1_gate(step5, v103)` or `check_a2_or_a4_gate(cand, ref, split="tune", gate_name="A2")`.
+
+### Step 6 heuristic ablation (tune only)
+
+```bash
+.venv/bin/python -m bench.truth.ablate --jobs 9    # 31 configurations (run time not recorded); writes step6_ablation_tune.json
+```
+
+`bench/truth/ablate.py` holds the pre-registered rule as constants (switch order, the four safety switches, gain = Δ`n_concordant` ≥ max(2, ⌈1% of the current set's `n_phased`⌉) in some stratum with paired block-bootstrap 95% lower bound ≥ 0, safety = no stratum loses a concordant call or gains a discordant one, and A2 against the current set). It phases only tune rows (inputs are subset before phasing), refuses to decide unless the all-off run equals `step5_truth_full.json` item for item, and records A2 against Step 5 for every cumulative state. Marginal runs and the two template-chaining parameter variants are descriptive only. Defaults stay off until Step 8.
+
+Recorded result (`bench/results/step6_ablation_tune.json`, tune blocks, full depth):
+
+| Stratum | All off (= Step 5) conc / disc of phased | Selected set conc / disc of phased |
+|---|---:|---:|
+| `snv_pseudo_dnms` | `787 / 1` of `788` | `787 / 1` of `788` |
+| `indel_pseudo_dnms` | `60 / 1` of `61` | `65 / 0` of `65` |
+| `sv_events` | `13 / 0` of `13` | `13 / 0` of `13` |
+
+- **Accepted (cumulative order):** `cigar-qc` (safety, no change), `primary-mate` (safety, no change), `indel-cigar` (gain: INDEL +5 concordant, −1 discordant), `max-reads` (safety, no change).
+- **Rejected by A2:** `fragment-length`, `het-site-kid-quality` and `site-base-quality` each lose one SNV concordant call; `sv-site-windows`, `het-site-kid-quality` and `strict-ambig-both` lose one SV event (`strict-ambig-both` moves it from phased to ambiguous: SV `n_ambiguous` 1 → 2); `multisnp-allele-check` adds one discordant SV event.
+- **Rejected, no qualifying gain:** `sv-banned-reads`, `sv-pair-model`, `cnv-kid-quality`, `overlapping-pairs`, `template-chaining` (pre-registered defaults: bridge MAPQ 20, minimum support 2, no hop limit).
+- **Descriptive only:** the template-chaining variant with minimum support 1 and at most 2 hops gives SNV `804 / 0` of `804` (+17 concordant, −1 discordant, bootstrap 95% CI of the gain [1, 46]) and removes the INDEL discordant call. Under the pre-registered rule it is not selected; adopting it would be a human decision at Step 8, not a re-selection.
 
 ### Step 8 only: unsealing the hold-out
 
