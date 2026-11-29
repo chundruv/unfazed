@@ -5,8 +5,8 @@ import sys
 from typing import Dict, FrozenSet, Optional
 
 from . import read_collector
-from .informative_site_finder import autophaseable, find
-from .read_collector import collect_reads_snv
+from .informative_site_finder import SITE_FINDING_SKIP_REASONS, autophaseable, find
+from .read_collector import bam_has_contig, collect_reads_snv
 from .site_searcher import match_informative_sites
 from .utils import (
     SEX_KEY,
@@ -119,7 +119,7 @@ def _phase_one_snv(
         }
         if denovo["kid"] not in sample_dict:
             if skip_recorder is not None:
-                skip_recorder.record("missing_sample_in_sites")
+                skip_recorder.record("missing_sample_in_sites", variant_key=vkey)
             return None
         ref, alts = get_refalt(
             region["chrom"],
@@ -130,15 +130,19 @@ def _phase_one_snv(
         )
         if len(alts) < 1:
             if skip_recorder is not None:
-                skip_recorder.record("no_usable_dnm_genotype")
+                skip_recorder.record("no_usable_dnm_genotype", variant_key=vkey)
             return None
         elif len(alts) > 1:
             if skip_recorder is not None:
-                skip_recorder.record("multiallelic_dnm_genotype")
+                skip_recorder.record("multiallelic_dnm_genotype", variant_key=vkey)
             return None
         alt = alts[0]
         informative_sites = denovo["candidate_sites"]
         bam_path = denovo["bam"]
+        if not bam_has_contig(ctx, bam_path, denovo["cram_ref"], region["chrom"]):
+            if skip_recorder is not None:
+                skip_recorder.record("unresolvable_bam_contig", variant_key=vkey)
+            return None
         concordant_upper_len = concordant_upper_lens.get(bam_path)
 
         dnm_reads, concordant_upper_len = collect_reads_snv(
@@ -164,7 +168,7 @@ def _phase_one_snv(
 
         if len(matches["alt"]) <= 0 and len(matches["ref"]) <= 0:
             if skip_recorder is not None:
-                skip_recorder.record("no_overlapping_reads")
+                skip_recorder.record("no_overlapping_reads", variant_key=vkey)
             return None
 
         counts = phase_by_reads(matches)
@@ -348,7 +352,9 @@ def run_read_phasing(
                 continue
 
             if "candidate_sites" not in denovo or len(denovo["candidate_sites"]) == 0:
-                skips.record("no_informative_sites")
+                vkey = format_variant_key(denovo)
+                if not skips.has_any(vkey, SITE_FINDING_SKIP_REASONS):
+                    skips.record("no_informative_sites", variant_key=vkey)
                 continue
             pending.append((denovo, dad_id, mom_id))
             active_kids.add(denovo["kid"])

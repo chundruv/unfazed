@@ -5,8 +5,8 @@ import sys
 from typing import Dict, Optional
 
 from . import read_collector
-from .informative_site_finder import autophaseable, find
-from .read_collector import collect_reads_sv
+from .informative_site_finder import SITE_FINDING_SKIP_REASONS, autophaseable, find
+from .read_collector import bam_has_contig, collect_reads_sv
 from .site_searcher import match_informative_sites
 from .utils import (
     SEX_KEY,
@@ -105,6 +105,10 @@ def _phase_one_sv_reads(
         bam_path = denovo["bam"]
         concordant_upper_len = concordant_upper_lens.get(bam_path)
         ctx = worker_pool.get_context()
+        if not bam_has_contig(ctx, bam_path, denovo["cram_ref"], region["chrom"]):
+            if skip_recorder is not None:
+                skip_recorder.record("unresolvable_bam_contig", variant_key=vkey)
+            return None
 
         dnm_reads, concordant_upper_len = collect_reads_sv(
             bam_path,
@@ -126,7 +130,7 @@ def _phase_one_sv_reads(
 
         if len(matches["alt"]) <= 0 and len(matches["ref"]) <= 0:
             if skip_recorder is not None:
-                skip_recorder.record("no_overlapping_reads")
+                skip_recorder.record("no_overlapping_reads", variant_key=vkey)
             return None
 
         counts = phase_by_reads(matches)
@@ -306,7 +310,9 @@ def run_read_phasing(
                 continue
 
             if "candidate_sites" not in denovo or len(denovo["candidate_sites"]) == 0:
-                skips.record("no_informative_sites_sv_reads")
+                vkey = format_variant_key(denovo)
+                if not skips.has_any(vkey, SITE_FINDING_SKIP_REASONS):
+                    skips.record("no_informative_sites_sv_reads", variant_key=vkey)
                 continue
             pending.append((denovo, dad_id, mom_id))
 
@@ -500,8 +506,27 @@ def run_cnv_phasing(
     cnv_cfg = PhasingConfig(**{**cfg.to_dict(), "search_dist": 0})
 
     try:
+        records = {}
+        to_sweep = []
+        for orig in dnms:
+            denovo = dict(orig)
+            dad_id = pedigrees[denovo["kid"]]["dad"]
+            mom_id = pedigrees[denovo["kid"]]["mom"]
+            # v1.0.3 sv autophase() never returns True (audit A.2, fixed in Step 5),
+            # so it only adds the SEX-CHROM record here; insertion order is kept.
+            if autophase(denovo, pedigrees, records, dad_id, mom_id, cfg.build):
+                continue
+            # Only non-autophaseable DEL/DUP records can be CNV-phased. Sweeping the
+            # rest (INV/BND/CPX windows, autophaseable sex-chromosome SVs) produced
+            # site lists that were never used, so they are not swept at all.
+            if denovo["vartype"] not in ["DEL", "DUP"]:
+                continue
+            if autophaseable(denovo, pedigrees, cfg.build):
+                continue
+            to_sweep.append(denovo)
+
         dnms_with_informative_sites = find(
-            [dict(d) for d in dnms],
+            to_sweep,
             pedigrees,
             sites_path,
             0,
@@ -519,19 +544,14 @@ def run_cnv_phasing(
             worker_pool=pool,
             skip_recorder=skips,
         )
-        records = {}
         pending = []
         for denovo in dnms_with_informative_sites or []:
             dad_id = pedigrees[denovo["kid"]]["dad"]
             mom_id = pedigrees[denovo["kid"]]["mom"]
-            if autophase(denovo, pedigrees, records, dad_id, mom_id, cfg.build):
-                continue
-
-            if denovo["vartype"] not in ["DEL", "DUP"]:
-                continue
-
             if "candidate_sites" not in denovo or len(denovo["candidate_sites"]) == 0:
-                skips.record("no_informative_sites_cnv")
+                vkey = format_variant_key(denovo)
+                if not skips.has_any(vkey, SITE_FINDING_SKIP_REASONS):
+                    skips.record("no_informative_sites_cnv", variant_key=vkey)
                 continue
             pending.append((denovo, dad_id, mom_id))
 

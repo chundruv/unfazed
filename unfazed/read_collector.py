@@ -423,6 +423,24 @@ def _open_standalone_alignment(bam_name, cram_ref):
     return bamfile, ContigResolver.from_alignment(bamfile)
 
 
+def bam_has_contig(ctx: Optional[WorkerContext], bam_name, cram_ref, chrom) -> bool:
+    """True if the alignment header resolves ``chrom`` (or lists no contigs).
+
+    Phasers call this before ``collect_reads_*`` so a DNM on a contig the kid's
+    BAM lacks is an expected skip (``unresolvable_bam_contig``) rather than an
+    abort. ``collect_reads_*`` still raise ``ValueError`` for direct callers.
+    With a ``ctx`` the cached handle is reused, so no extra file open happens.
+    """
+    if ctx is None:
+        bamfile, resolver = _open_standalone_alignment(bam_name, cram_ref)
+        try:
+            return resolver.resolve(chrom) is not None
+        finally:
+            bamfile.close()
+    _, resolver = ctx.get_alignment_with_resolver(bam_name, cram_ref)
+    return resolver.resolve(chrom) is not None
+
+
 def collect_reads_snv(
     bam_name,
     region,

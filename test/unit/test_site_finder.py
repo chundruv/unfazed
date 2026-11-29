@@ -1,11 +1,15 @@
 """Unit tests for Step 3: unified interval-merged site sweep, binary_search boundary, sentinel guards, 1,020-SV cohort, and loud failures."""
 
 import copy
+import hashlib
+import importlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
+import warnings
 
 import pysam
 import pytest
@@ -35,84 +39,106 @@ from unfazed.utils import (
 )
 
 
-def _legacy_per_dnm_reference_find(dnms, pedigrees, vcf_path: str, extra: int, whole_region: bool, cfg: PhasingConfig):
-    """Reference per-DNM site finder calling get_position directly (deduplicated by pos)."""
-    vcf = VCF(vcf_path)
+LEGACY_REV = "2d5c57c"  # v1.0.3 (last commit before this branch touched unfazed/)
+
+# Intended differences between the sweep and v1.0.3 find(), none of which occur in
+# the inputs compared below unless a test says so:
+# 1. Exact repeats are dropped. v1.0.3 queried an SV's start and end windows
+#    separately, so a record inside both windows was emitted twice. The sweep
+#    merges the windows and keeps each (pos, ref, alt) once. _legacy_dedup()
+#    applies the same reduction to v1.0.3's lists before comparing.
+# 2. cyvcf2 sentinel guards. Same outcome as v1.0.3 where exercised: fully
+#    missing AD/GQ and "./." (parity fixture rows 9500/12000), and a DUP site
+#    whose parent has zero AD depth (v1.0.3 computes a NaN allele balance from
+#    numpy scalars, then rejects the site on parental quality; see
+#    test_zero_depth_dup_parent_rejected_by_v103_and_sweep). Read from code, not
+#    exercised: a kid with exactly one missing AD value (e.g. "AD=.,12") at a DEL
+#    site was usable in v1.0.3 and is rejected now.
+# 3. Read from code, not exercised: tabix windows are clamped to start >= 1
+#    (v1.0.3 built negative regions for DNMs within search_dist of the contig start).
+# 4. Contig names resolve against the sites header (Step 2 ContigResolver)
+#    instead of v1.0.3's get_prefix() + str.strip("chr"); see
+#    test_config_and_contigs.py::test_chr_prefix_mismatch_legacy_window_and_invalid_contig.
+LEGACY_INTENDED_DIFFERENCES = (
+    "exact_repeat_dedup",
+    "sentinel_guards",
+    "window_clamp",
+    "contig_resolution",
+)
+
+
+@pytest.fixture(scope="module")
+def legacy_isf(tmp_path_factory):
+    """v1.0.3 informative_site_finder loaded from git into a throwaway package."""
+    pkg_name = "unfazed_v103_legacy"
+    pkg_dir = tmp_path_factory.mktemp("legacy") / pkg_name
+    pkg_dir.mkdir()
+    for name in ("utils.py", "informative_site_finder.py"):
+        proc = subprocess.run(
+            ["git", "show", f"{LEGACY_REV}:unfazed/{name}"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+        )
+        if proc.returncode != 0:
+            pytest.skip(f"v1.0.3 source unavailable from git ({LEGACY_REV}): {proc.stderr!r}")
+        (pkg_dir / name).write_bytes(proc.stdout)
+    (pkg_dir / "__init__.py").write_text("", encoding="utf-8")
+    spec = importlib.util.spec_from_file_location(
+        pkg_name, pkg_dir / "__init__.py", submodule_search_locations=[str(pkg_dir)]
+    )
+    pkg = importlib.util.module_from_spec(spec)
+    sys.modules[pkg_name] = pkg
+    spec.loader.exec_module(pkg)
     try:
-        sample_dict = {name: i for i, name in enumerate(vcf.samples)}
-        resolver = ContigResolver.from_vcf(vcf, path=vcf_path)
-        out = []
-        for orig in dnms:
-            d = dict(orig)
-            d.pop("candidate_sites", None)
-            d.pop("het_sites", None)
-            if u_isf.autophaseable(d, pedigrees, cfg.build):
-                out.append(d)
-                continue
-            kid = d["kid"]
-            dad = pedigrees[kid]["dad"]
-            mom = pedigrees[kid]["mom"]
-            if any(s not in sample_dict for s in (kid, dad, mom)):
-                out.append(d)
-                continue
-            kid_idx, dad_idx, mom_idx = sample_dict[kid], sample_dict[dad], sample_dict[mom]
-            cands = {}
-            hets = {}
-            for var in u_isf.get_position(vcf, d, extra, whole_region, resolver=resolver):
-                if len(var.ALT) != 1 or len(var.REF) > 1 or ("*" in var.ALT or len(var.ALT[0]) > 1):
-                    continue
-                if var.CHROM == "X" and pedigrees[kid]["sex"] == 1:
-                    continue
-                if (d["end"] - d["start"]) < 20 and var.start in range(d["start"], d["end"]):
-                    continue
-                gts = var.gt_types
-                rds = var.gt_ref_depths
-                ads = var.gt_alt_depths
-                gqs = var.gt_quals
-                if (
-                    gts[kid_idx] == 1
-                    and u_isf.is_high_quality_site(dad_idx, rds, ads, gts, gqs, cfg)
-                    and u_isf.is_high_quality_site(mom_idx, rds, ads, gts, gqs, cfg)
-                ):
-                    hets.setdefault(
-                        var.start,
-                        {"pos": var.start, "ref_allele": var.REF, "alt_allele": var.ALT[0]},
-                    )
-                cand = {"pos": var.start, "ref_allele": var.REF, "alt_allele": var.ALT[0]}
-                if whole_region and "vartype" in d:
-                    cand["kid_allele"] = u_isf.get_kid_allele(
-                        d, gts, rds, ads, kid_idx, dad_idx, mom_idx, cfg
-                    )
-                    if not cand["kid_allele"]:
-                        continue
-                elif gts[kid_idx] != 1 or not u_isf.is_high_quality_site(
-                    kid_idx, rds, ads, gts, gqs, cfg
-                ):
-                    continue
-                if not (
-                    u_isf.is_high_quality_site(dad_idx, rds, ads, gts, gqs, cfg)
-                    and u_isf.is_high_quality_site(mom_idx, rds, ads, gts, gqs, cfg)
-                ):
-                    continue
-                parents = u_isf._assign_mendelian_parents(gts[dad_idx], gts[mom_idx], dad, mom)
-                if parents is None:
-                    continue
-                cand["alt_parent"], cand["ref_parent"] = parents
-                if gts[kid_idx] in (3, 0):
-                    parent_gts = [gts[dad_idx], gts[mom_idx]]
-                    if 1 in parent_gts and (3 in parent_gts or 0 in parent_gts):
-                        if any(pg in (3, 0) and gts[kid_idx] == pg for pg in parent_gts):
-                            continue
-                cands.setdefault(var.start, cand)
-            d["candidate_sites"] = [cands[p] for p in sorted(cands)]
-            d["het_sites"] = [hets[p] for p in sorted(hets)]
-            out.append(d)
-        return out
+        yield importlib.import_module(f"{pkg_name}.informative_site_finder")
     finally:
-        vcf.close()
+        for mod in [m for m in sys.modules if m == pkg_name or m.startswith(pkg_name + ".")]:
+            del sys.modules[mod]
 
 
-def test_unified_sweep_matches_per_dnm_get_position_for_snvs_and_svs():
+def _legacy_dedup(sites):
+    """Drop exact repeats (intended difference 1), keeping first occurrences in order."""
+    out = []
+    for s in sites:
+        if s not in out:
+            out.append(s)
+    return out
+
+
+def _run_legacy_find(legacy_isf, dnms, ped, sites_path, search_dist, whole_region, cfg):
+    # multithread_proc_min above len(dnms) selects v1.0.3's per-variant find() path.
+    res = legacy_isf.find(
+        copy.deepcopy(dnms), ped, sites_path, search_dist, 1, cfg.build, 10**9, True,
+        cfg.ab_homref, cfg.ab_homalt, cfg.ab_het, cfg.min_gt_qual, cfg.min_depth,
+        whole_region=whole_region,
+    )
+    return res or []
+
+
+def _assert_matches_legacy(got, legacy, label):
+    """Per-DNM site lists equal v1.0.3's after exact-repeat removal; return #repeats removed."""
+    assert len(got) == len(legacy), label
+    removed = 0
+    for i, (g, l) in enumerate(zip(got, legacy)):
+        for key in ("candidate_sites", "het_sites"):
+            if key not in l:
+                assert key not in g, f"{label} dnm#{i} {key}: legacy skipped this DNM"
+                continue
+            want = _legacy_dedup(l[key])
+            removed += len(l[key]) - len(want)
+            assert g.get(key) == want, f"{label} dnm#{i} {key} differs from v1.0.3"
+    return removed
+
+
+def _new_find(dnms, ped, sites_path, search_dist, threads, whole_region, cfg, **kw):
+    return u_isf.find(
+        copy.deepcopy(dnms), ped, sites_path, search_dist, threads, cfg.build, 1000, True,
+        cfg.ab_homref, cfg.ab_homalt, cfg.ab_het, cfg.min_gt_qual, cfg.min_depth,
+        whole_region=whole_region, **kw,
+    )
+
+
+def test_unified_sweep_matches_v103_find_on_in_repo_snvs_and_svs(legacy_isf):
     sites_path = str(REPO_ROOT / "test/data/trio_snvs_chr22.vcf.gz")
     ped = parse_ped(str(REPO_ROOT / "test/data/trio.ped"), {"NA12878"}, quiet=True)
     snvs = [
@@ -125,44 +151,197 @@ def test_unified_sweep_matches_per_dnm_get_position_for_snvs_and_svs():
         for d in read_vars_vcf(str(REPO_ROOT / "test/data/trio_hets_svs_chr22.vcf.gz"))
         if d["kid"] == "NA12878"
     ]
+    cfg = PhasingConfig(sites=sites_path, search_dist=5000, build="37")
+    legacy_snv = _run_legacy_find(legacy_isf, snvs, ped, sites_path, 5000, False, cfg)
+    legacy_sv_cnv = _run_legacy_find(legacy_isf, svs, ped, sites_path, 0, True, cfg)
+    legacy_sv_rb = _run_legacy_find(legacy_isf, svs, ped, sites_path, 5000, False, cfg)
+    assert sum(len(d.get("candidate_sites", [])) for d in legacy_snv) > 0
 
     for threads in (1, 2, 4):
-        cfg = PhasingConfig(sites=sites_path, threads=threads, search_dist=5000, build="37")
-        ref_snvs = _legacy_per_dnm_reference_find(snvs, ped, sites_path, 5000, False, cfg)
-        got_snvs_sub = u_isf.find(
-            copy.deepcopy(snvs), ped, sites_path, 5000, threads, "37", 1000, True,
-            cfg.ab_homref, cfg.ab_homalt, cfg.ab_het, cfg.min_gt_qual, cfg.min_depth,
-            whole_region=False, config=cfg, use_sample_subset=True,
+        _assert_matches_legacy(
+            _new_find(snvs, ped, sites_path, 5000, threads, False, cfg, use_sample_subset=True),
+            legacy_snv, f"snv t{threads} subset",
         )
-        got_snvs_full = u_isf.find_many(
-            copy.deepcopy(snvs), ped, sites_path, 5000, threads, "37",
-            whole_region=False, config=cfg, use_sample_subset=False,
+        _assert_matches_legacy(
+            _new_find(snvs, ped, sites_path, 5000, threads, False, cfg, use_sample_subset=False),
+            legacy_snv, f"snv t{threads} full",
         )
-        assert got_snvs_sub == ref_snvs
-        assert got_snvs_full == ref_snvs
-
-        # SV whole_region=True (search_dist=0) AND whole_region=False (search_dist=5000) on the SAME list
+        # CNV pass then read pass on the SAME list: each pass gets fresh site lists.
         sv_list = copy.deepcopy(svs)
-        cfg_cnv = PhasingConfig(sites=sites_path, threads=threads, search_dist=0, build="37")
-        ref_sv_cnv = _legacy_per_dnm_reference_find(svs, ped, sites_path, 0, True, cfg_cnv)
-        got_sv_cnv = u_isf.find(
+        got_cnv = u_isf.find(
             sv_list, ped, sites_path, 0, threads, "37", 1, True,
             cfg.ab_homref, cfg.ab_homalt, cfg.ab_het, cfg.min_gt_qual, cfg.min_depth,
-            whole_region=True, config=cfg_cnv,
+            whole_region=True,
         )
-        assert got_sv_cnv == ref_sv_cnv
-
-        # Second pass on the exact same sv_list gets fresh lists (no stale CNV sites leaked)
-        ref_sv_rb = _legacy_per_dnm_reference_find(svs, ped, sites_path, 5000, False, cfg)
-        got_sv_rb = u_isf.find(
+        _assert_matches_legacy(got_cnv, legacy_sv_cnv, f"sv cnv t{threads}")
+        got_rb = u_isf.find(
             sv_list, ped, sites_path, 5000, threads, "37", 1, True,
             cfg.ab_homref, cfg.ab_homalt, cfg.ab_het, cfg.min_gt_qual, cfg.min_depth,
-            whole_region=False, config=cfg,
+            whole_region=False,
         )
-        assert got_sv_rb == ref_sv_rb
+        _assert_matches_legacy(got_rb, legacy_sv_rb, f"sv reads t{threads}")
 
 
-def test_get_position_line32_quirk_and_position_deduplication(tmp_path):
+# Two interleaved trios: subset handles keep header order, so a trio-2-only handle
+# has different column indices from the 6-sample handle.
+PARITY_SAMPLES = ["DAD1", "KID1", "MOM1", "DAD2", "KID2", "MOM2"]
+PARITY_PED = {
+    "KID1": {"kid": "KID1", "dad": "DAD1", "mom": "MOM1", "sex": "2"},
+    "KID2": {"kid": "KID2", "dad": "DAD2", "mom": "MOM2", "sex": "1"},
+}
+_G = {
+    "het": "0/1:15,15:99",
+    "ref": "0/0:30,0:99",
+    "alt": "1/1:0,30:99",
+    "missAD": "0/1:.,.:99",
+    "missGQ": "0/1:15,15:.",
+    "nogt": "./.:15,15:99",
+    "dupkid": "0/1:8,22:99",
+}
+# (POS, REF, ALT, {sample: genotype key}); unspecified samples are "ref".
+PARITY_ROWS = [
+    # Cluster A: SNV DNMs at 0-based 10000 for both kids.
+    (8000, "A", "G", {"KID1": "het", "DAD1": "het"}),
+    (8500, "C", "T", {"KID2": "het", "MOM2": "alt"}),
+    (9000, "G", "A", {s: "het" for s in PARITY_SAMPLES}),
+    (9500, "T", "C", {"KID1": "missAD", "DAD1": "het", "KID2": "het", "DAD2": "missGQ"}),
+    (10001, "A", "T", {s: "het" for s in PARITY_SAMPLES}),  # the DNM position itself
+    (11000, "C", "T", {"KID1": "het", "DAD1": "het", "KID2": "het", "MOM2": "het"}),
+    (11000, "C", "A", {"KID1": "het", "DAD1": "het", "KID2": "het", "MOM2": "het"}),
+    (11500, "A", "G,T", {"KID1": "het", "DAD1": "het"}),  # multiallelic: ignored
+    (12000, "A", "G", {"KID1": "het", "DAD1": "nogt", "KID2": "het", "DAD2": "alt", "MOM2": "het"}),
+    # Cluster B: 7,000 bp DELs (start and end windows overlap on [42000, 45000]).
+    (36000, "A", "G", {"KID1": "het", "DAD1": "het", "KID2": "het", "MOM2": "het"}),
+    (43000, "C", "T", {"KID1": "het", "DAD1": "het", "KID2": "het", "DAD2": "het"}),
+    (44000, "G", "A", {"KID1": "alt", "DAD1": "het", "KID2": "alt", "MOM2": "het"}),
+    (44000, "G", "C", {"KID1": "alt", "DAD1": "het", "KID2": "alt", "MOM2": "het"}),
+    (50000, "T", "C", {"KID2": "het", "DAD2": "het"}),
+    # Cluster C: DUP for KID1 (kid AB 0.73, dad 1/1, mom 0/1).
+    (71000, "A", "G", {"KID1": "dupkid", "DAD1": "alt", "MOM1": "het"}),
+]
+PARITY_DNMS = [
+    {"chrom": "22", "start": 10000, "end": 10001, "kid": "KID1", "vartype": "POINT"},
+    {"chrom": "22", "start": 10000, "end": 10001, "kid": "KID2", "vartype": "POINT"},
+    {"chrom": "22", "start": 40000, "end": 47000, "kid": "KID1", "vartype": "DEL"},
+    {"chrom": "22", "start": 40000, "end": 47000, "kid": "KID2", "vartype": "DEL"},
+    {"chrom": "22", "start": 70000, "end": 72000, "kid": "KID1", "vartype": "DUP"},
+]
+
+
+def _write_parity_vcf(tmp_path):
+    hdr = (
+        "##fileformat=VCFv4.2\n"
+        "##contig=<ID=22,length=100000>\n"
+        "##FORMAT=<ID=GT,Number=1,Type=String,Description=\"GT\">\n"
+        "##FORMAT=<ID=AD,Number=R,Type=Integer,Description=\"AD\">\n"
+        "##FORMAT=<ID=GQ,Number=1,Type=Integer,Description=\"GQ\">\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t" + "\t".join(PARITY_SAMPLES) + "\n"
+    )
+    lines = []
+    for pos, ref, alt, gts in PARITY_ROWS:
+        cols = []
+        for s in PARITY_SAMPLES:
+            g = _G[gts.get(s, "ref")]
+            if "," in alt:  # multiallelic row needs Number=R AD with three values
+                g = g.replace("15,15", "15,15,0").replace("30,0", "30,0,0")
+            cols.append(g)
+        lines.append(f"22\t{pos}\t.\t{ref}\t{alt}\t50\tPASS\t.\tGT:AD:GQ\t" + "\t".join(cols) + "\n")
+    raw = tmp_path / "parity.vcf"
+    gz = tmp_path / "parity.vcf.gz"
+    raw.write_text(hdr + "".join(lines), encoding="utf-8")
+    pysam.tabix_compress(str(raw), str(gz), force=True)
+    pysam.tabix_index(str(gz), preset="vcf", force=True)
+    return str(gz)
+
+
+def test_sweep_matches_v103_on_multi_trio_sentinel_overlap_and_decomposed_fixture(legacy_isf, tmp_path):
+    sites = _write_parity_vcf(tmp_path)
+    cfg = PhasingConfig(sites=sites, build="37")
+    legacy_rb = _run_legacy_find(legacy_isf, PARITY_DNMS, PARITY_PED, sites, 5000, False, cfg)
+    legacy_cnv = _run_legacy_find(legacy_isf, PARITY_DNMS, PARITY_PED, sites, 0, True, cfg)
+
+    # The fixture exercises what it claims to: v1.0.3 emits the overlap-zone record
+    # twice for each 7 kb DEL, and keeps both decomposed records at POS 11000/44000.
+    del_kid1_hets = [s["pos"] for s in legacy_rb[2]["het_sites"]]
+    assert del_kid1_hets.count(42999) == 2
+    assert [(s["pos"], s["alt_allele"]) for s in legacy_rb[0]["candidate_sites"] if s["pos"] == 10999] == [
+        (10999, "T"), (10999, "A"),
+    ]
+    assert [(s["pos"], s["alt_allele"]) for s in legacy_cnv[2]["candidate_sites"] if s["pos"] == 43999] == [
+        (43999, "A"), (43999, "C"),
+    ]
+    assert legacy_cnv[4]["candidate_sites"][0]["kid_allele"] == "alt_parent"
+
+    for threads in (1, 2, 4):
+        for subset in (True, False):
+            label = f"t{threads} subset={subset}"
+            removed = _assert_matches_legacy(
+                _new_find(PARITY_DNMS, PARITY_PED, sites, 5000, threads, False, cfg, use_sample_subset=subset),
+                legacy_rb, f"reads {label}",
+            )
+            assert removed == 4  # 42999 repeated in het_sites and candidate_sites of both DELs
+            _assert_matches_legacy(
+                _new_find(PARITY_DNMS, PARITY_PED, sites, 0, threads, True, cfg, use_sample_subset=subset),
+                legacy_cnv, f"cnv {label}",
+            )
+
+
+def test_zero_depth_dup_parent_rejected_by_v103_and_sweep(legacy_isf, tmp_path):
+    """A DUP site whose parent has zero AD depth: v1.0.3 divides 0 by 0.0 on numpy
+    scalars (NaN + RuntimeWarning, not ZeroDivisionError) and then rejects the site
+    on parental quality; the sweep's guard rejects it directly. Same result."""
+    hdr = (
+        "##fileformat=VCFv4.2\n"
+        "##contig=<ID=22,length=50000>\n"
+        "##FORMAT=<ID=GT,Number=1,Type=String,Description=\"GT\">\n"
+        "##FORMAT=<ID=AD,Number=R,Type=Integer,Description=\"AD\">\n"
+        "##FORMAT=<ID=GQ,Number=1,Type=Integer,Description=\"GQ\">\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tKID\tDAD\tMOM\n"
+        "22\t1400\t.\tA\tG\t50\tPASS\t.\tGT:AD:GQ\t0/1:10,25:99\t0/1:0,0:99\t0/0:30,0:99\n"
+    )
+    raw = tmp_path / "zero_dup.vcf"
+    gz = tmp_path / "zero_dup.vcf.gz"
+    raw.write_text(hdr, encoding="utf-8")
+    pysam.tabix_compress(str(raw), str(gz), force=True)
+    pysam.tabix_index(str(gz), preset="vcf", force=True)
+    ped = {"KID": {"kid": "KID", "dad": "DAD", "mom": "MOM", "sex": "2"}}
+    dup = [{"chrom": "22", "start": 1000, "end": 2000, "kid": "KID", "vartype": "DUP"}]
+    for min_depth in (10, 0):
+        cfg = PhasingConfig(sites=str(gz), build="37", min_depth=min_depth)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            legacy = _run_legacy_find(legacy_isf, dup, ped, str(gz), 0, True, cfg)
+        got = _new_find(dup, ped, str(gz), 0, 1, True, cfg)
+        assert legacy[0]["candidate_sites"] == [] == got[0]["candidate_sites"]
+        _assert_matches_legacy(got, legacy, f"zero-depth DUP min_depth={min_depth}")
+
+
+def test_superset_handle_reuse_resolves_indices_per_worker_handle(tmp_path):
+    """Regression: a cached 6-sample handle in the main context must not leak its
+    column indices into worker threads that open a trio-2-only subset handle.
+    (Needs no git history: the reference is a fresh single-threaded run.)"""
+    sites = _write_parity_vcf(tmp_path)
+    cfg = PhasingConfig(sites=sites, build="37")
+    kid2_dnms = [d for d in PARITY_DNMS if d["kid"] == "KID2"]
+    expected = _new_find(kid2_dnms, PARITY_PED, sites, 5000, 1, False, cfg)
+    assert [s["pos"] for s in expected[0]["candidate_sites"]] == [8499, 10999, 10999, 11999]
+
+    pool = ThreadLocalWorkerPool()
+    try:
+        # 1) Single-threaded pass over both trios caches the 6-sample handle in the main context.
+        _new_find(PARITY_DNMS, PARITY_PED, sites, 5000, 1, False, cfg, worker_pool=pool)
+        main_ctx = pool.get_context()
+        assert any(k[1] is not None and len(k[1]) == 6 for k in main_ctx._vcfs)
+        # 2) Trio-2-only pass at -t 2: the main context hands back the superset handle,
+        #    the two workers (one per cluster) open the 3-sample subset.
+        for threads in (2, 4):
+            got = _new_find(kid2_dnms, PARITY_PED, sites, 5000, threads, False, cfg, worker_pool=pool)
+            assert got == expected, f"kid2 after superset t{threads}"
+    finally:
+        pool.close_all()
+
+
+def test_get_position_line32_quirk_and_decomposed_records_kept(tmp_path):
     hdr = (
         "##fileformat=VCFv4.2\n"
         "##contig=<ID=22,length=100000>\n"
@@ -200,10 +379,26 @@ def test_get_position_line32_quirk_and_position_deduplication(tmp_path):
         cfg.ab_homref, cfg.ab_homalt, cfg.ab_het, cfg.min_gt_qual, cfg.min_depth,
         whole_region=False, config=cfg,
     )
-    # 0-based start coordinates are POS - 1: 8999, 12499, 16999; POS 12500 deduplicated to a single entry!
-    assert [c["pos"] for c in res[0]["candidate_sites"]] == [8999, 12499]
-    assert [c["pos"] for c in res[1]["candidate_sites"]] == [8999, 12499, 16999]
-    assert [h["pos"] for h in res[1]["het_sites"]] == [8999, 12499, 16999]
+    # 0-based start coordinates are POS - 1: 8999, 12499, 16999. The decomposed C>T and
+    # C>A records at POS 12500 are distinct sites and are both kept (as in v1.0.3), in
+    # VCF order; only exact (pos, ref, alt) repeats would be dropped.
+    assert [(c["pos"], c["alt_allele"]) for c in res[0]["candidate_sites"]] == [
+        (8999, "G"), (12499, "T"), (12499, "A"),
+    ]
+    assert [(c["pos"], c["alt_allele"]) for c in res[1]["candidate_sites"]] == [
+        (8999, "G"), (12499, "T"), (12499, "A"), (16999, "C"),
+    ]
+    assert [h["pos"] for h in res[1]["het_sites"]] == [8999, 12499, 12499, 16999]
+
+    # The dedup guard drops exact repeats only.
+    rep = {"pos": 5, "ref_allele": "C", "alt_allele": "T"}
+    assert u_isf._dedup_and_sort_sites(
+        [dict(rep), {"pos": 5, "ref_allele": "C", "alt_allele": "A"}, dict(rep), {"pos": 1, "ref_allele": "G", "alt_allele": "A"}]
+    ) == [
+        {"pos": 1, "ref_allele": "G", "alt_allele": "A"},
+        rep,
+        {"pos": 5, "ref_allele": "C", "alt_allele": "A"},
+    ]
 
 
 def test_binary_search_boundary_and_order_regression():
@@ -303,7 +498,7 @@ def test_lazy_gt_decoding_and_cyvcf2_sentinel_guards(tmp_path):
         "22\t1200\t.\tA\tG\t50\tPASS\t.\tGT:AD:GQ\t0/1:10,25:.\t0/1:15,15:99\t0/0:30,0:99\n",
         # Missing FORMAT/AD and FORMAT/GQ tags altogether
         "22\t1300\t.\tA\tG\t50\tPASS\t.\tGT\t0/1\t0/1\t0/0\n",
-        # DUP site where kid has valid 0/1:10,25:99 but DAD has 0,0 depth (previously ZeroDivisionError!)
+        # DUP site where kid has valid 0/1:10,25:99 but DAD has 0,0 depth (v1.0.3 computed a NaN AB here)
         "22\t1400\t.\tA\tG\t50\tPASS\t.\tGT:AD:GQ\t0/1:10,25:99\t0/1:0,0:99\t0/0:30,0:99\n",
         # Missing GT (./.) in parent
         "22\t1500\t.\tA\tG\t50\tPASS\t.\tGT:AD:GQ\t0/1:10,25:99\t./.:15,15:99\t0/0:30,0:99\n",
@@ -613,6 +808,217 @@ def test_skip_summary_goes_only_to_stderr_unless_quiet(tmp_path):
     assert "Skip summary" not in proc_loud.stdout
     assert "Skip summary: no_informative_sites=1, no_overlapping_reads=1" in proc_loud.stderr
     assert "Skip summary" not in proc_quiet.stderr
+
+
+QUARTET_SNVS = [(18844941, 18844942), (21088145, 21088146)]  # two SNV clusters
+QUARTET_SVS = [(43101462, 43102189), (36088019, 36094371)]
+
+
+def _write_quartet_inputs(tmp_path):
+    """Sites VCF whose header lists an SV-only sib before the SNV kid, plus PED and BED."""
+    src = REPO_ROOT / "test/data/trio_snvs_chr22.vcf.gz"
+    with pysam.TabixFile(str(src)) as tbx:
+        header = list(tbx.header)
+        chrom_line = header[-1].split("\t")
+        col = {name: i for i, name in enumerate(chrom_line)}
+        trio_cols = [col["NA12878"], col["NA12878"], col["NA12891"], col["NA12892"]]
+        out_header = header[:-1] + ["\t".join(chrom_line[:9] + ["SIB_SV", "NA12878", "NA12891", "NA12892"])]
+        rows = {}
+        for s, e in QUARTET_SNVS + QUARTET_SVS:
+            for row in tbx.fetch("22", max(0, s - 6000), e + 6000):
+                parts = row.split("\t")
+                key = (int(parts[1]), parts[3], parts[4])
+                rows[key] = "\t".join(parts[:9] + [parts[i] for i in trio_cols])
+    raw = tmp_path / "quartet_sites.vcf"
+    gz = tmp_path / "quartet_sites.vcf.gz"
+    raw.write_text("\n".join(out_header + [rows[k] for k in sorted(rows)]) + "\n", encoding="utf-8")
+    pysam.tabix_compress(str(raw), str(gz), force=True)
+    pysam.tabix_index(str(gz), preset="vcf", force=True)
+
+    ped = tmp_path / "quartet.ped"
+    ped.write_text(
+        "#Family-ID\tIndividual-ID\tPaternal-ID\tMaternal-ID\tGender\n"
+        "1463\tSIB_SV\tNA12891\tNA12892\t2\n"
+        "1463\tNA12878\tNA12891\tNA12892\t2\n"
+        "1463\tNA12891\t0\t0\t1\n"
+        "1463\tNA12892\t0\t0\t2\n",
+        encoding="utf-8",
+    )
+    bed = tmp_path / "quartet_dnms.bed"
+    lines = ["#chrom\tstart\tend\tkid_id\tvar_type"]
+    lines += [f"22\t{s}\t{e}\tNA12878\tPOINT" for s, e in QUARTET_SNVS]
+    lines += [f"22\t{s}\t{e}\tNA12878\tDEL" for s, e in QUARTET_SVS[:1]]
+    lines += [f"22\t{s}\t{e}\tSIB_SV\tDEL" for s, e in QUARTET_SVS]
+    bed.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return str(gz), str(ped), str(bed)
+
+
+def test_mixed_sv_snv_quartet_identical_across_threads(tmp_path):
+    """Regression for the superset-handle index bug: SVs (both sibs) are swept first
+    and cache a 4-sample handle; the SNV pass (NA12878's trio only, 2 clusters) must
+    not apply that handle's indices to the workers' 3-sample handles."""
+    sites, ped, bed = _write_quartet_inputs(tmp_path)
+    bam = str(REPO_ROOT / "test/data/NA12878.bam")
+    outputs = {}
+    for threads in (1, 2, 4):
+        out = tmp_path / f"quartet_t{threads}.bed"
+        unfazed(
+            PhasingConfig(
+                dnms=bed, sites=sites, ped=ped,
+                bam_pairs=[("NA12878", bam), ("SIB_SV", bam)],
+                threads=threads, output_type="bed", verbose=True, include_ambiguous=True,
+                quiet=True, outfile=str(out), build="37",
+            )
+        )
+        outputs[threads] = out.read_bytes()
+    assert outputs[1] == outputs[2] == outputs[4]
+
+    # NA12878's SNV rows match a single-trio run on the original inputs, so the
+    # quartet run used NA12878's trio genotypes, not a shifted column.
+    single_bed = tmp_path / "single.bed"
+    single_bed.write_text(
+        "#chrom\tstart\tend\tkid_id\tvar_type\n"
+        + "".join(f"22\t{s}\t{e}\tNA12878\tPOINT\n" for s, e in QUARTET_SNVS),
+        encoding="utf-8",
+    )
+    single_out = tmp_path / "single_out.bed"
+    unfazed(
+        PhasingConfig(
+            dnms=str(single_bed), sites=str(REPO_ROOT / "test/data/trio_snvs_chr22.vcf.gz"),
+            ped=str(REPO_ROOT / "test/data/trio.ped"), bam_pairs=[("NA12878", bam)],
+            threads=1, output_type="bed", verbose=True, include_ambiguous=True,
+            quiet=True, outfile=str(single_out), build="37",
+        )
+    )
+    want = [ln for ln in single_out.read_text().splitlines()[1:]]
+    got = [
+        ln for ln in outputs[2].decode().splitlines()[1:]
+        if ln.split("\t")[3] == "POINT" and ln.split("\t")[4] == "NA12878"
+    ]
+    assert len(want) >= 1 and got == want
+    sib_rows = [ln for ln in outputs[2].decode().splitlines()[1:] if ln.split("\t")[4] == "SIB_SV"]
+    assert len(sib_rows) >= 1
+
+
+def _write_contig21_bam(tmp_path):
+    bam = tmp_path / "chr21_only.bam"
+    hdr = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": "21", "LN": 50000}]}
+    with pysam.AlignmentFile(str(bam), "wb", header=hdr) as out:
+        for i, (flag, pos, mpos, tlen) in enumerate(((99, 1000, 1300, 400), (147, 1300, 1000, -400))):
+            r = pysam.AlignedSegment()
+            r.query_name = "q0"
+            r.query_sequence = "A" * 100
+            r.flag = flag
+            r.reference_id = 0
+            r.reference_start = pos
+            r.mapping_quality = 60
+            r.cigar = ((0, 100),)
+            r.next_reference_id = 0
+            r.next_reference_start = mpos
+            r.template_length = tlen
+            r.query_qualities = pysam.qualitystring_to_array("I" * 100)
+            out.write(r)
+    pysam.index(str(bam))
+    return str(bam)
+
+
+def test_dnm_on_contig_missing_from_bam_is_an_expected_skip(tmp_path, capsys):
+    bam = _write_contig21_bam(tmp_path)
+    sites = str(REPO_ROOT / "test/data/trio_snvs_chr22.vcf.gz")
+    ped = parse_ped(str(REPO_ROOT / "test/data/trio.ped"), {"NA12878"}, quiet=True)
+    cfg = PhasingConfig(sites=sites, build="37", quiet=True)
+    site = {"pos": 18844297, "ref_allele": "A", "alt_allele": "G", "alt_parent": "NA12892", "ref_parent": "NA12891"}
+    snv = {"chrom": "22", "start": 18844941, "end": 18844942, "kid": "NA12878", "vartype": "POINT",
+           "bam": bam, "cram_ref": None, "candidate_sites": [site], "het_sites": [site]}
+    sv = dict(snv, start=43101462, end=43102189, vartype="DEL")
+
+    pool = ThreadLocalWorkerPool()
+    skips = SkipRecorder()
+    try:
+        assert u_snv._phase_one_snv(snv, sites, "NA12891", "NA12892", cfg, {}, pool, skips) is None
+        assert u_sv._phase_one_sv_reads(sv, "NA12891", "NA12892", cfg, {}, pool, skips) is None
+    finally:
+        pool.close_all()
+    assert skips.to_dict() == {"unresolvable_bam_contig": 2}
+
+    # End to end at -t 1 and -t 2: the run completes, writes the header-only BED and
+    # reports the skip on stderr instead of aborting.
+    dnm_bed = tmp_path / "chr22_dnm.bed"
+    dnm_bed.write_text(
+        "#chrom\tstart\tend\tkid_id\tvar_type\n22\t18844941\t18844942\tNA12878\tPOINT\n",
+        encoding="utf-8",
+    )
+    for threads in (1, 2):
+        out = tmp_path / f"skip_t{threads}.bed"
+        unfazed(
+            PhasingConfig(
+                dnms=str(dnm_bed), sites=sites, ped=str(REPO_ROOT / "test/data/trio.ped"),
+                bam_pairs=[("NA12878", bam)], threads=threads, output_type="bed",
+                quiet=False, outfile=str(out), build="37",
+            )
+        )
+        assert len(out.read_text().strip().splitlines()) == 1
+        err = capsys.readouterr().err
+        assert "Skip summary: unresolvable_bam_contig=1" in err
+
+
+def test_skip_recorder_counts_each_reason_once_per_variant():
+    rec = SkipRecorder()
+    rec.record("no_overlapping_reads", variant_key="v1")
+    rec.record("no_overlapping_reads", variant_key="v1")
+    rec.record("no_overlapping_reads", variant_key="v2")
+    rec.record("missing_sample_in_sites", variant_key="v1")
+    rec.record("legacy_unkeyed")
+    rec.record("legacy_unkeyed")
+    assert rec.to_dict() == {
+        "legacy_unkeyed": 2,
+        "missing_sample_in_sites": 1,
+        "no_overlapping_reads": 2,
+    }
+    assert rec.has_any("v1", u_isf.SITE_FINDING_SKIP_REASONS)
+    assert not rec.has_any("v2", u_isf.SITE_FINDING_SKIP_REASONS)
+
+
+def test_sv_site_finding_skips_not_double_counted_across_cnv_and_read_passes():
+    sites = str(REPO_ROOT / "test/data/trio_snvs_chr22.vcf.gz")
+    bam = str(REPO_ROOT / "test/data/NA12878.bam")
+    ped = {"GHOST": {"kid": "GHOST", "dad": "GHOST_DAD", "mom": "GHOST_MOM", "sex": "2"}}
+    svs = [
+        {"chrom": "22", "start": 43101462, "end": 43102189, "kid": "GHOST", "vartype": "DEL",
+         "bam": bam, "cram_ref": None},
+        {"chrom": "22", "start": 36088019, "end": 36094371, "kid": "GHOST", "vartype": "INV",
+         "bam": bam, "cram_ref": None},
+    ]
+    cfg = PhasingConfig(sites=sites, build="37", threads=1, quiet=True)
+    skips = SkipRecorder()
+    recs = u_sv.phase_svs(
+        svs, {"GHOST"}, ped, sites, 1, "37", False, 1000, True,
+        cfg.ab_homref, cfg.ab_homalt, cfg.ab_het, cfg.min_gt_qual, cfg.min_depth,
+        cfg.search_dist, cfg.insert_size_max_sample, cfg.stdevs, cfg.min_map_qual,
+        cfg.readlen, cfg.split_error_margin, config=cfg, skip_recorder=skips,
+    )
+    assert recs == {}
+    # Each SV is counted once for the missing trio (the INV only reaches the read
+    # pass), with no extra "no informative sites" reason on top.
+    assert skips.to_dict() == {"missing_sample_in_sites": 2}
+
+
+def test_step3_tune_truth_outcomes_equal_v103():
+    """Step 3 is output-neutral: the recorded tune evaluation of this step's code
+    (-t 2, PYTHONHASHSEED=0) matches v1.0.3 item for item on the frozen truth."""
+    step3 = json.loads((REPO_ROOT / "bench/results/step3_truth_full.json").read_text(encoding="utf-8"))
+    v103 = json.loads((REPO_ROOT / "bench/results/v1.0.3_truth_full.json").read_text(encoding="utf-8"))
+    assert step3["splits_computed"] == ["tune"] and "holdout_unsealed" not in step3["meta"]
+    assert step3["truth_manifest_sha256"] == v103["truth_manifest_sha256"]
+    assert step3["meta"]["threads"] == 2 and step3["meta"]["pythonhashseed"] == 0
+    fields = ("outcome", "called_parent", "uet", "uops")
+
+    def _proj(ev):
+        # SV event records carry no "uops" (events aggregate rows), hence .get().
+        return {k: tuple(v.get(f) for f in fields) for k, v in ev["item_outcomes"].items()}
+
+    assert _proj(step3) == _proj(v103)
+    assert step3["splits"]["tune"] == v103["splits"]["tune"]
 
 
 def test_step3_recorded_samples_timings_and_sv1020_benchmark():

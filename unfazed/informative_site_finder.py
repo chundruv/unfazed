@@ -212,6 +212,13 @@ def _build_site_config(
 
 @dataclass(frozen=True)
 class _DnmTarget:
+    """One DNM's sweep target.
+
+    Carries sample *names*, never column indices: each worker resolves indices
+    against the sample map of the handle it actually iterates, because a cached
+    superset handle and a freshly opened subset handle order columns differently.
+    """
+
     idx: int
     denovo: Dict[str, Any]
     variant_key: str
@@ -220,12 +227,17 @@ class _DnmTarget:
     span_lt_20: bool
     has_vartype: bool
     vartype: str
+    kid_id: str
     dad_id: str
     mom_id: str
-    kid_idx: int
-    dad_idx: int
-    mom_idx: int
     legacy_male_x_skip: bool
+
+
+# Skip reasons recorded by the site finder itself. Phasers do not add a
+# "no informative sites" reason on top of these for the same variant.
+SITE_FINDING_SKIP_REASONS = frozenset(
+    {"missing_sample_in_sites", "unresolvable_sites_contig"}
+)
 
 
 @dataclass(frozen=True)
@@ -259,11 +271,32 @@ def _sweep_cluster_batch(
     cfg: PhasingConfig,
     pool: ThreadLocalWorkerPool,
 ) -> Tuple[Dict[int, List[Dict[str, Any]]], Dict[int, List[Dict[str, Any]]]]:
-    vcf_handle, _, _ = pool.get_context().get_vcf_with_meta(
+    vcf_handle, sample_dict, _ = pool.get_context().get_vcf_with_meta(
         sites_path, samples=samples_arg
     )
     batch_cands: Dict[int, List[Dict[str, Any]]] = {}
     batch_hets: Dict[int, List[Dict[str, Any]]] = {}
+    # (kid, dad, mom) column indices in THIS handle, resolved once per target.
+    trio_idx: Dict[int, Tuple[int, int, int]] = {}
+
+    def _indices(tgt: _DnmTarget) -> Tuple[int, int, int]:
+        cached = trio_idx.get(tgt.idx)
+        if cached is None:
+            missing = [
+                s for s in (tgt.kid_id, tgt.dad_id, tgt.mom_id) if s not in sample_dict
+            ]
+            if missing:
+                raise RuntimeError(
+                    f"sites handle lacks trio sample(s) {missing} that were present "
+                    "when targets were built"
+                )
+            cached = (
+                sample_dict[tgt.kid_id],
+                sample_dict[tgt.dad_id],
+                sample_dict[tgt.mom_id],
+            )
+            trio_idx[tgt.idx] = cached
+        return cached
 
     for cluster in clusters:
         active_key = cluster.targets[0].variant_key
@@ -307,12 +340,15 @@ def _sweep_cluster_batch(
 
                 # Decode GT first; decode AD and GQ only if at least one DNM is GT-eligible.
                 genotypes = variant.gt_types
-                eligible: List[Tuple[_DnmTarget, int, int, int, bool, bool]] = []
+                eligible: List[
+                    Tuple[_DnmTarget, Tuple[int, int, int], int, int, int, bool, bool]
+                ] = []
                 for tgt in matched_targets:
                     active_key = tgt.variant_key
-                    kid_gt = genotypes[tgt.kid_idx]
-                    dad_gt = genotypes[tgt.dad_idx]
-                    mom_gt = genotypes[tgt.mom_idx]
+                    t_idx = _indices(tgt)
+                    kid_gt = genotypes[t_idx[0]]
+                    dad_gt = genotypes[t_idx[1]]
+                    mom_gt = genotypes[t_idx[2]]
                     if dad_gt not in _VALID_GTS or mom_gt not in _VALID_GTS:
                         continue
 
@@ -335,7 +371,7 @@ def _sweep_cluster_batch(
 
                     if want_het or want_cand:
                         eligible.append(
-                            (tgt, kid_gt, dad_gt, mom_gt, want_het, want_cand)
+                            (tgt, t_idx, kid_gt, dad_gt, mom_gt, want_het, want_cand)
                         )
 
                 if not eligible:
@@ -347,14 +383,22 @@ def _sweep_cluster_batch(
                 ref_allele = variant.REF
                 alt_allele = alts[0]
 
-                for tgt, kid_gt, dad_gt, mom_gt, want_het, want_cand in eligible:
+                for (
+                    tgt,
+                    (kid_idx, dad_idx, mom_idx),
+                    kid_gt,
+                    dad_gt,
+                    mom_gt,
+                    want_het,
+                    want_cand,
+                ) in eligible:
                     active_key = tgt.variant_key
                     if not (
                         is_high_quality_site(
-                            tgt.dad_idx, ref_depths, alt_depths, genotypes, gt_quals, cfg
+                            dad_idx, ref_depths, alt_depths, genotypes, gt_quals, cfg
                         )
                         and is_high_quality_site(
-                            tgt.mom_idx, ref_depths, alt_depths, genotypes, gt_quals, cfg
+                            mom_idx, ref_depths, alt_depths, genotypes, gt_quals, cfg
                         )
                     ):
                         continue
@@ -375,16 +419,16 @@ def _sweep_cluster_batch(
                                 genotypes,
                                 ref_depths,
                                 alt_depths,
-                                tgt.kid_idx,
-                                tgt.dad_idx,
-                                tgt.mom_idx,
+                                kid_idx,
+                                dad_idx,
+                                mom_idx,
                                 cfg,
                             )
                             if not kid_allele:
                                 continue
                         else:
                             if not is_high_quality_site(
-                                tgt.kid_idx,
+                                kid_idx,
                                 ref_depths,
                                 alt_depths,
                                 genotypes,
@@ -421,12 +465,22 @@ def _sweep_cluster_batch(
 
 
 def _dedup_and_sort_sites(sites: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    seen_pos = set()
+    """Drop repeats of the same record, keep distinct records at one POS, sort by pos.
+
+    The key is (pos, ref, alt), so decomposed records at the same POS with
+    different ALTs (e.g. ``bcftools norm -m-`` output) are all kept, as in
+    v1.0.3. Each target's overlapping windows are merged before the sweep, so a
+    record is normally emitted once per target; the dedup is a guard. (v1.0.3
+    emitted a record twice when an SV's start and end windows overlapped; those
+    exact repeats only duplicated evidence that is later collapsed by position.)
+    The stable sort keeps VCF order among records at the same POS.
+    """
+    seen = set()
     unique: List[Dict[str, Any]] = []
     for site in sites:
-        p = site["pos"]
-        if p not in seen_pos:
-            seen_pos.add(p)
+        key = (site["pos"], site["ref_allele"], site["alt_allele"])
+        if key not in seen:
+            seen.add(key)
             unique.append(site)
     unique.sort(key=lambda x: x["pos"])
     return unique
@@ -478,6 +532,9 @@ def _sweep_informative_sites(
     samples_arg: Optional[FrozenSet[str]] = (
         frozenset(needed_samples) if use_sample_subset else None
     )
+    # Used only for sample presence and contig resolution. Column indices are
+    # resolved per worker handle in _sweep_cluster_batch (this handle may be a
+    # cached superset whose columns differ from a worker's freshly opened subset).
     _, sample_dict, resolver = pool.get_context().get_vcf_with_meta(
         sites_path, samples=samples_arg
     )
@@ -498,7 +555,7 @@ def _sweep_informative_sites(
                 or mom_id not in sample_dict
             ):
                 if skip_recorder is not None:
-                    skip_recorder.record("missing_sample_in_sites")
+                    skip_recorder.record("missing_sample_in_sites", variant_key=vkey)
                 continue
 
             denovo["candidate_sites"] = []
@@ -508,7 +565,7 @@ def _sweep_informative_sites(
             resolved_chrom = resolver.resolve(denovo["chrom"])
             if resolved_chrom is None:
                 if skip_recorder is not None:
-                    skip_recorder.record("unresolvable_sites_contig")
+                    skip_recorder.record("unresolvable_sites_contig", variant_key=vkey)
                 continue
 
             raw_ivs = compute_dnm_tabix_windows(denovo, eff_search_dist, whole_region)
@@ -528,11 +585,9 @@ def _sweep_informative_sites(
                 span_lt_20=(end0 - start0) < 20,
                 has_vartype="vartype" in denovo,
                 vartype=str(denovo.get("vartype", "")),
+                kid_id=kid_id,
                 dad_id=dad_id,
                 mom_id=mom_id,
-                kid_idx=sample_dict[kid_id],
-                dad_idx=sample_dict[dad_id],
-                mom_idx=sample_dict[mom_id],
                 legacy_male_x_skip=(pedigrees[kid_id]["sex"] == SEX_KEY["male"]),
             )
             chrom_list = intervals_by_chrom.setdefault(resolved_chrom, [])

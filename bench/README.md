@@ -17,7 +17,7 @@
   - `data/` — Frozen derived truth tables, block definitions, and `manifest.json` SHA-256 checksums.
 - `bench/make_synthetic_cohort.py` — Builds local/CI synthetic multi-trio cohorts in `bench/work/synthetic_cohort/` (git-ignored).
 - `bench/profile.sh` — Measures warm/cold page-cache runtime, `-t 1/2/4` scaling, `/usr/bin/time` RSS and context switches, I/O wait proxy, `cProfile` hotspots, and `S1` I/O operation counts.
-- `bench/results/` — Recorded baseline evaluations and profiles (`step1_unmodified_suite.json`, `v1.0.3_truth_full.json`, `v1.0.3_truth_15x.json`, `v1.0.3_baseline_repro.json`, `v1.0.3_profile.json`).
+- `bench/results/` — Recorded baseline evaluations and profiles (`step1_unmodified_suite.json`, `v1.0.3_truth_full.json`, `v1.0.3_truth_15x.json`, `v1.0.3_baseline_repro.json`, `v1.0.3_profile.json`), plus per-step records: `step3_site_finder_bench.json` (`samples=` timings, 1,020-SV cohort) and `step3_truth_full.json` (tune evaluation of the Step 3 code at `-t 2`; its item outcomes equal v1.0.3's, checked by `test_step3_tune_truth_outcomes_equal_v103`).
 - `bench/results/sealed/` — v1.0.3 hold-out aggregates for the Step 8 `A4` gate (`v1.0.3_holdout_{full,15x}.json`). **Do not open or read these before Step 8.**
 
 ---

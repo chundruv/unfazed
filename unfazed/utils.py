@@ -458,18 +458,42 @@ class VariantProcessingError(RuntimeError):
 
 
 class SkipRecorder:
-    """Thread-safe structured counter for expected per-variant skip reasons."""
+    """Thread-safe structured counter for expected per-variant skip reasons.
+
+    When ``variant_key`` is given, each (reason, variant) pair is counted once, so
+    a variant seen by several passes (the SV CNV pass and read pass both run site
+    finding) is not double-counted. Reasons carry their pass in the name
+    (``*_cnv``, ``*_sv_reads``), so the summary reports distinct variants per
+    reason, and a variant may appear under reasons from different passes.
+    """
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._counts: Dict[str, int] = {}
+        self._seen: set = set()
+        self._reasons_by_variant: Dict[str, set] = {}
 
-    def record(self, reason: str, count: int = 1) -> None:
+    def record(
+        self, reason: str, count: int = 1, variant_key: Optional[str] = None
+    ) -> None:
         if count <= 0:
             return
         key = str(reason)
         with self._lock:
+            if variant_key is not None:
+                vk = str(variant_key)
+                if (key, vk) in self._seen:
+                    return
+                self._seen.add((key, vk))
+                self._reasons_by_variant.setdefault(vk, set()).add(key)
+                count = 1
             self._counts[key] = self._counts.get(key, 0) + int(count)
+
+    def has_any(self, variant_key: str, reasons: Iterable[str]) -> bool:
+        """True if ``variant_key`` was already recorded under any of ``reasons``."""
+        with self._lock:
+            got = self._reasons_by_variant.get(str(variant_key))
+            return bool(got) and any(r in got for r in reasons)
 
     @property
     def total(self) -> int:
@@ -544,6 +568,14 @@ class WorkerContext:
         vcf_path: str,
         samples: Optional[Iterable[str]] = None,
     ) -> Tuple[Any, Dict[str, int], ContigResolver]:
+        """Return ``(handle, sample_dict, resolver)`` for ``vcf_path``.
+
+        With ``samples`` the handle may be a cached full or superset handle, so
+        its column order can differ from a handle opened elsewhere for the same
+        request. Always index genotype arrays through the ``sample_dict``
+        returned together with the handle being iterated, never through a map
+        from another context.
+        """
         self._check_thread()
         path_key = str(vcf_path)
         full_cached = self._vcfs.get((path_key, None))
