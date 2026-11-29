@@ -1,0 +1,2 @@
+#chrom	start	end	vartype	kid	origin_parent	other_parent	evidence_count	evidence_types	origin_parent_sites	origin_parent_reads	other_parent_sites	other_parent_reads
+X	82552997	82552998	POINT	NA0000	NA0002	NA0001	1	SEX-CHROM	NA	NA	NA	NA

@@ -1,0 +1,65 @@
+{
+  "truth_set_diff_vs_previous_freeze": {
+    "n_previous_pseudo_dnms": 3045,
+    "n_current_pseudo_dnms": 3044,
+    "removed_previous_item_ids": [
+      "pseudo_snv_1895"
+    ],
+    "added_current_item_ids": [],
+    "sv_truth_unchanged": true,
+    "reason": "exact +-1 bp neighbour sweep replaced the 50 bp lookback"
+  },
+  "reference_run": {
+    "threads": 1,
+    "pythonhashseed": 0,
+    "provenance": {
+      "unfazed_version": "1.0.3",
+      "unfazed_source_sha256": "c5fa5a7b1898c68ea73572ce8aed3470e688377f43795579170f239beeca3035",
+      "git_commit": "f75b873568422a33422b5abdd3163883656b5c9c",
+      "unfazed_dir_dirty": false,
+      "python": "3.12.8",
+      "pysam": "0.22.1",
+      "cyvcf2": "0.31.0",
+      "numpy": "1.26.4",
+      "platform": "macOS-27.2.1-arm64-arm-64bit"
+    }
+  },
+  "t1_seed0_vs_t2_seed1": {
+    "n_compared": {
+      "tune": 1397,
+      "holdout": 1678
+    },
+    "n_mismatched": {
+      "tune": 0,
+      "holdout": 0
+    },
+    "tune_mismatched_item_ids": [],
+    "n_unmapped": 0,
+    "holdout_commitment_equal": true,
+    "tune_gated_summary_equal": true
+  },
+  "t1_seed0_vs_previous_committed_eval": {
+    "previous_eval_meta": {
+      "threads": 6,
+      "extra_args": []
+    },
+    "n_compared": {
+      "tune": 1397,
+      "holdout": 1678
+    },
+    "n_mismatched": {
+      "tune": 0,
+      "holdout": 0
+    },
+    "tune_mismatched_item_ids": [],
+    "n_unmapped": 0
+  },
+  "x15_sv_t1_probe": {
+    "bam_path": "bench/work/NA12878_15x.bam",
+    "threads": 1,
+    "pythonhashseed": 0,
+    "exit_code": 1,
+    "stderr_tail": "  File \"unfazed/read_collector.py\", line 106, in connect_reads\n    for site_readname in site_reads[site[\"pos\"]]:\n                         ~~~~~~~~~~^^^^^^^^^^^^^\nKeyError: 22928276",
+    "note": "v1.0.3 aborts on the 15x SV input at -t 1 (first error shown); the 15x track therefore runs SVs at -t 2, where v1.0.3 swallows worker exceptions and leaves failing SVs unphased."
+  }
+}

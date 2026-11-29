@@ -6,6 +6,7 @@ import sys
 
 from .__init__ import __version__
 from .unfazed import unfazed
+from .utils import PhasingConfig
 
 
 def pair(arg):
@@ -30,8 +31,9 @@ def setup_args():
     parser.add_argument(
         "-d",
         "--dnms",
-        help="valid VCF OR BED file of the DNMs of interest> If BED,"
-        + " must contain chrom, start, end, kid_id, var_type columns",
+        help="valid VCF OR BED file of the DNMs of interest. If BED, "
+        + "must contain chrom, start, end, kid_id, var_type columns "
+        + "(INDEL BED convention: 0-based anchor start = variant.start, end = start + len(REF))",
         required=True,
     )
 
@@ -131,7 +133,8 @@ def setup_args():
 
     parser.add_argument(
         "--multiread-proc-min",
-        help="min number of variants required to perform multiple parallel reads of the sites file",
+        help="no-op, kept for compatibility: informative sites are always found in one "
+        "interval-merged pass over the sites file",
         type=int,
         default=1000,
     )
@@ -178,8 +181,8 @@ def setup_args():
     parser.add_argument(
         "--evidence-min-ratio",
         help="minimum ratio of evidence for a parent to provide an unambiguous call. Default 10:1",
-        type=int,
-        default="10",
+        type=float,
+        default=10.0,
     )
     parser.add_argument(
         "--search-dist",
@@ -217,9 +220,27 @@ def setup_args():
 
     parser.add_argument(
         "--max-reads",
-        help="maximum number of reads to collect for phasing a single variant",
+        help="maximum templates kept per locus, chosen by the lowest crc32 of the "
+        "read name; for SVs the cap applies after filtering to supporting reads",
         type=int,
         default=100,
+    )
+
+    parser.add_argument(
+        "--checkpoint-dir",
+        help="directory for per-chunk result shards and manifest.json; a re-run "
+        "with the same inputs and options reuses finished chunks. Nothing is "
+        "written to disk for checkpointing when unset",
+        type=str,
+        default=None,
+    )
+
+    parser.add_argument(
+        "--on-error",
+        help="on an unexpected error while processing a variant: abort the run, "
+        "or skip that variant and record the exception class in the skip summary",
+        choices=["abort", "skip"],
+        default="abort",
     )
 
     return parser
@@ -236,7 +257,8 @@ def main():
             file=sys.stderr,
         )
         sys.exit(parser.print_help())
-    unfazed(args)
+    config = PhasingConfig.from_args(args)
+    unfazed(config)
 
 
 if __name__ == "__main__":

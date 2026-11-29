@@ -1,0 +1,62 @@
+{
+  "sites_vcf_path": "test/data/trio_snvs_chr22.vcf.gz",
+  "proxy_dnms_vcf_path": "test/data/trio_hets_snvs_chr22.vcf.gz",
+  "ped_path": "test/data/trio.ped",
+  "m_edge": 1163,
+  "legacy_concordant_upper_len": 861.0,
+  "readlen": 151,
+  "n_snv_selected": 2783,
+  "n_indel_selected": 261,
+  "n_total_selected": 3044,
+  "counts_by_split": {
+    "tune": {
+      "snv": 1262,
+      "indel": 117
+    },
+    "holdout": {
+      "snv": 1521,
+      "indel": 144
+    }
+  },
+  "counts_by_parental_gt": {
+    "snv": {
+      "(0/1,0/0)": 1763,
+      "(1/1,0/0)": 481,
+      "(1/1,0/1)": 539
+    },
+    "indel": {
+      "(0/1,0/0)": 168,
+      "(1/1,0/0)": 38,
+      "(1/1,0/1)": 55
+    }
+  },
+  "filter_stage_counts": {
+    "total_records": 291854,
+    "dropped_non_informative_gt": 230544,
+    "surviving_before_island_snv": 24312,
+    "dropped_outside_islands": 23367,
+    "dropped_non_biallelic": 31104,
+    "surviving_before_island_indel": 2290,
+    "dropped_qc_trio_gq_lt_20": 1318,
+    "dropped_qc_kid_ab_outside_0.2_0.8": 599,
+    "dropped_neighbor_within_1bp": 1443,
+    "dropped_qc_dad_homalt_ref_leakage": 103,
+    "dropped_qc_dad_homref_alt_leakage": 11,
+    "inside_island_0bp_snv": 2952,
+    "inside_island_0bp_indel": 283,
+    "dropped_qc_mom_homref_alt_leakage": 21,
+    "dropped_qc_mom_homalt_ref_leakage": 107,
+    "dropped_within_m_edge": 191,
+    "dropped_qc_zero_ad_depth": 2
+  },
+  "self_exclusion_proof": {
+    "n_checked_dnms": 3044,
+    "modes_verified": [
+      "find",
+      "find_many"
+    ],
+    "n_own_record_leaks": 0,
+    "self_exclusion_proven": true,
+    "n_interior_snvs_in_ge20bp_deletions": 0
+  }
+}

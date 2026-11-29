@@ -1,0 +1,10 @@
+{
+  "in_bam": "test/data/NA12878.bam",
+  "out_bam": "bench/work/NA12878_15x.bam",
+  "target_depth": 15.0,
+  "measured_depth": 32.451355,
+  "fraction": 0.46223031,
+  "total_records": 969535,
+  "kept_records": 448468,
+  "realized_fraction": 0.46255989
+}

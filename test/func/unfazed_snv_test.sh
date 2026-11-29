@@ -189,22 +189,24 @@ unfazed \
     --bam-pairs "NA12878":$bam
 
 if [ "$(uname)" == "Darwin" ]; then
-    grep_header=(grep -E 'FORMAT=<ID=(UOP|UOPS|UET)' out.tmp )
+    grep_header=(grep -E '(FORMAT=<ID=(UOP|UOPS|UET)|^##unfazedDeps=)' out.tmp )
 elif [ "$(expr substr $(uname -s) 1 5)" == "Linux" ]; then
-    grep_header=(grep -E 'FORMAT=<ID=(UOP|UOPS|UET)' out.tmp )
+    grep_header=(grep -E '(FORMAT=<ID=(UOP|UOPS|UET)|^##unfazedDeps=)' out.tmp )
 fi
 
 run phase_snv_vcf_to_vcf_header \
     "${grep_header[@]}"
 if [ $phase_snv_vcf_to_vcf_header ]; then
     assert_exit_code 0
+    assert_in_stdout '##unfazedDeps=pysam='
     assert_in_stdout '##FORMAT=<ID=UOPS,Number=1,Type=Float,Description="Count of pieces of evidence supporting the unfazed-identified origin parent or `-1` if missing">'
     assert_in_stdout '##FORMAT=<ID=UET,Number=1,Type=Float,Description="Unfazed evidence type: `0` (readbacked), `1` (allele-balance, for CNVs only), `2` (both), `3` (ambiguous readbacked), `4` (ambiguous allele-balance), `5` (ambiguous both), `6` (auto-phased sex-chromosome variant in male), or `-1` (missing)">'
 fi
 
 run phase_snv_vcf_to_vcf_body \
-    grep -v "#" out.tmp | grep "UOPS" | cut -f 9-12
+    bash -c 'grep -v "^#" out.tmp | grep "UOPS" | cut -f 9-12'
 if [ $phase_snv_vcf_to_vcf_body ]; then
+    assert_exit_code 0
     assert_in_stdout 'GT:AD:DP:GQ:PGT:PID:PL:UOPS:UET	0/1:6,13:19:99:.:.:409,0,140:-1:-1	0/1:8,11:19:99:.:.:354,0,232:-1:-1	0/1:7,22:29:99:.:.:747,0,163:-1:-1'
     assert_in_stdout 'GT:AD:DP:GQ:PL:UOPS:UET	0|1:55,26:81:99:530,0,1495:1:0	0/1:77,11:88:52:52,0,2094:-1:-1	0/1:35,46:81:99:1202,0,836:-1:-1'
     assert_in_stdout 'GT:AD:DP:GQ:PGT:PID:PL:UOPS:UET	0/1:13,17:30:99:.:.:517,0,329:-1:-1	0/1:27,11:38:99:.:.:273,0,803:-1:-1	0/1:38,36:74:99:.:.:969,0,1043:-1:-1'
@@ -261,7 +263,7 @@ if [ $phase_snv_vcf_to_vcf_body ]; then
     assert_in_stdout 'GT:AD:DP:GQ:PGT:PID:PL:UOPS:UET	0/1:26,24:50:99:.:.:643,0,631:-1:-1	0/1:20,15:35:99:.:.:370,0,551:-1:-1	0/1:21,19:40:99:.:.:561,0,650:-1:-1'
     assert_in_stdout 'GT:AD:DP:GQ:PL:UOPS:UET	0/1:24,29:53:99:824,0,658:-1:-1	0/1:34,30:64:99:918,0,995:-1:-1	0/1:20,18:38:99:529,0,667:-1:-1'
     assert_in_stdout 'GT:AD:DP:GQ:PGT:PID:PL:UOPS:UET	0/1:37,44:81:99:.:.:1178,0,974:-1:-1	0/1:49,44:93:99:.:.:1165,0,1298:-1:-1	0/1:28,16:44:99:.:.:457,0,797:-1:-1'
-    assert_in_stdout 'GT:AD:DP:GQ:PGT:PID:PL:UOPS:UET	0/1:112,116:228:99:.:.:3094,0,2721:14:3	0/1:161,103:264:99:.:.:2647,0,4177:-1:-1	0/1:150,137:287:99:.:.:3611,0,3774:-1:-1'
+    assert_in_stdout 'GT:AD:DP:GQ:PGT:PID:PL:UOPS:UET	0/1:112,116:228:99:.:.:3094,0,2721:-1:-1	0/1:161,103:264:99:.:.:2647,0,4177:-1:-1	0/1:150,137:287:99:.:.:3611,0,3774:-1:-1'
     assert_in_stdout 'GT:AD:DP:GQ:PL:UOPS:UET	0/1:92,107:199:99:3106,0,2566:-1:-1	0/1:100,145:245:99:4149,0,2619:-1:-1	0/1:54,48:102:99:1519,0,1564:-1:-1'
     assert_in_stdout 'GT:AD:DP:GQ:PL:UOPS:UET	0|1:24,26:50:99:804,0,631:1:0	0/1:47,35:82:99:972,0,1276:-1:-1	0/1:87,82:169:99:2328,0,2791:-1:-1'
     assert_in_stdout 'GT:AD:DP:GQ:PGT:PID:PL:UOPS:UET	0/1:20,22:42:99:.:.:656,0,494:-1:-1	0/1:16,31:47:99:.:.:940,0,339:-1:-1	0/1:46,40:86:99:.:.:1160,0,1142:-1:-1'
@@ -288,6 +290,7 @@ if [ $phase_snv_vcf_to_vcf_body ]; then
     assert_in_stdout 'GT:AD:DP:GQ:PGT:PID:PL:UOPS:UET	0/1:93,75:168:99:.:.:1981,0,2722:-1:-1	0/1:80,65:145:99:.:.:1698,0,2271:-1:-1	0/1:72,70:142:99:.:.:1890,0,2104:-1:-1'
     assert_in_stdout 'GT:AD:DP:GQ:PGT:PID:PL:UOPS:UET	0/1:18,21:39:99:.:.:537,0,436:-1:-1	0/1:24,21:45:99:.:.:524,0,674:-1:-1	0/1:10,8:18:99:.:.:190,0,237:-1:-1'
 fi
+rm -f out.tmp
 
 run phase_snv_vcf_to_bed_ambig \
     unfazed \
@@ -328,7 +331,7 @@ run autophase \
         --verbose \
         --bam-pairs "NA0000":$bam\
         --build 37\
-        -t 1\
+        -t 1
 if [ $autophase ]; then
     assert_exit_code 0
     assert_in_stdout 'X	82552997	82552998	POINT	NA0000	NA0002	NA0001	1	SEX-CHROM	NA	NA	NA	NA'
@@ -344,7 +347,7 @@ run autophase_multi \
         --bam-pairs "NA0000":$bam\
         --build 37\
         --multiread-proc-min 1 \
-        -t 1\
+        -t 1
 if [ $autophase_multi ]; then
     assert_exit_code 0
     assert_in_stdout 'X	82552997	82552998	POINT	NA0000	NA0002	NA0001	1	SEX-CHROM	NA	NA	NA	NA'

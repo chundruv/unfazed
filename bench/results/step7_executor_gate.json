@@ -1,0 +1,218 @@
+{
+  "rule": "adopt ProcessPoolExecutor (spawn) only if -t 4 with threads is < 2.0x faster than -t 1 on the synthetic SNV cohort; else keep threads",
+  "gate_speedup": 2.0,
+  "cohort": {
+    "dnms": "bench/work/synthetic_cohort/snv_dnms_1230.vcf.gz",
+    "n_dnms": 1230,
+    "n_kids": 15,
+    "sites": "bench/work/synthetic_cohort/sites_600_full.bcf",
+    "n_sites_samples": 600
+  },
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.8",
+  "cpu_count": 10,
+  "git_head": "85cfe84",
+  "unfazed_source_sha256": "86a3eb2f7234cae6d16e3eafcf65125b589b87dfa3faa63b197b6730958d58b0",
+  "repeats": 3,
+  "runs": [
+    {
+      "executor": "thread",
+      "threads": 1,
+      "wall_sec": 21.9847,
+      "cpu_sec": 24.4498,
+      "loadavg_before": [
+        9.01,
+        8.58,
+        6.42
+      ],
+      "loadavg_after": [
+        6.33,
+        7.99,
+        6.27
+      ],
+      "output_sha256": "fdcd0e95cfe2295b457a8ade2ddc61841def01da9f3e706d189d8ed16eef00a4",
+      "warmup": true
+    },
+    {
+      "executor": "thread",
+      "threads": 1,
+      "wall_sec": 22.2786,
+      "cpu_sec": 24.5142,
+      "loadavg_before": [
+        6.33,
+        7.99,
+        6.27
+      ],
+      "loadavg_after": [
+        5.1,
+        7.6,
+        6.17
+      ],
+      "output_sha256": "fdcd0e95cfe2295b457a8ade2ddc61841def01da9f3e706d189d8ed16eef00a4",
+      "repeat": 0
+    },
+    {
+      "executor": "thread",
+      "threads": 4,
+      "wall_sec": 28.2683,
+      "cpu_sec": 41.3648,
+      "loadavg_before": [
+        5.1,
+        7.6,
+        6.17
+      ],
+      "loadavg_after": [
+        4.4,
+        7.2,
+        6.08
+      ],
+      "output_sha256": "fdcd0e95cfe2295b457a8ade2ddc61841def01da9f3e706d189d8ed16eef00a4",
+      "repeat": 0
+    },
+    {
+      "executor": "process",
+      "threads": 4,
+      "wall_sec": 13.8193,
+      "cpu_sec": 29.1594,
+      "loadavg_before": [
+        4.4,
+        7.2,
+        6.08
+      ],
+      "loadavg_after": [
+        3.88,
+        7.0,
+        6.02
+      ],
+      "output_sha256": "fdcd0e95cfe2295b457a8ade2ddc61841def01da9f3e706d189d8ed16eef00a4",
+      "repeat": 0
+    },
+    {
+      "executor": "thread",
+      "threads": 1,
+      "wall_sec": 22.1932,
+      "cpu_sec": 24.6168,
+      "loadavg_before": [
+        3.88,
+        7.0,
+        6.02
+      ],
+      "loadavg_after": [
+        4.32,
+        6.87,
+        6.0
+      ],
+      "output_sha256": "fdcd0e95cfe2295b457a8ade2ddc61841def01da9f3e706d189d8ed16eef00a4",
+      "repeat": 1
+    },
+    {
+      "executor": "thread",
+      "threads": 4,
+      "wall_sec": 28.4505,
+      "cpu_sec": 41.5877,
+      "loadavg_before": [
+        4.32,
+        6.87,
+        6.0
+      ],
+      "loadavg_after": [
+        3.5,
+        6.43,
+        5.87
+      ],
+      "output_sha256": "fdcd0e95cfe2295b457a8ade2ddc61841def01da9f3e706d189d8ed16eef00a4",
+      "repeat": 1
+    },
+    {
+      "executor": "process",
+      "threads": 4,
+      "wall_sec": 13.9668,
+      "cpu_sec": 29.2147,
+      "loadavg_before": [
+        3.5,
+        6.43,
+        5.87
+      ],
+      "loadavg_after": [
+        3.26,
+        6.28,
+        5.82
+      ],
+      "output_sha256": "fdcd0e95cfe2295b457a8ade2ddc61841def01da9f3e706d189d8ed16eef00a4",
+      "repeat": 1
+    },
+    {
+      "executor": "thread",
+      "threads": 1,
+      "wall_sec": 21.9628,
+      "cpu_sec": 24.0613,
+      "loadavg_before": [
+        3.26,
+        6.28,
+        5.82
+      ],
+      "loadavg_after": [
+        2.49,
+        5.86,
+        5.68
+      ],
+      "output_sha256": "fdcd0e95cfe2295b457a8ade2ddc61841def01da9f3e706d189d8ed16eef00a4",
+      "repeat": 2
+    },
+    {
+      "executor": "thread",
+      "threads": 4,
+      "wall_sec": 28.4995,
+      "cpu_sec": 41.2697,
+      "loadavg_before": [
+        2.49,
+        5.86,
+        5.68
+      ],
+      "loadavg_after": [
+        2.3,
+        5.55,
+        5.57
+      ],
+      "output_sha256": "fdcd0e95cfe2295b457a8ade2ddc61841def01da9f3e706d189d8ed16eef00a4",
+      "repeat": 2
+    },
+    {
+      "executor": "process",
+      "threads": 4,
+      "wall_sec": 14.0793,
+      "cpu_sec": 29.0161,
+      "loadavg_before": [
+        2.3,
+        5.55,
+        5.57
+      ],
+      "loadavg_after": [
+        4.06,
+        5.79,
+        5.66
+      ],
+      "output_sha256": "fdcd0e95cfe2295b457a8ade2ddc61841def01da9f3e706d189d8ed16eef00a4",
+      "repeat": 2
+    }
+  ],
+  "median_wall_sec": {
+    "process_t4": 13.9668,
+    "thread_t1": 22.1932,
+    "thread_t4": 28.4505
+  },
+  "thread_speedup_t4_vs_t1": 0.78,
+  "decision": "process",
+  "outputs_identical": true,
+  "process_speedup_t4_vs_t1": 1.589,
+  "coordinator_insert_scans": {
+    "n_active_bams": 15,
+    "wall_sec": 9.9146,
+    "loadavg_after": [
+      3.9,
+      5.7,
+      5.63
+    ]
+  },
+  "notes": "Descriptive only (not part of the rule): the coordinator's serial insert-size scans (coordinator_insert_scans.wall_sec) run before any chunk at every -t, so they cap the -t 4 speedup; the chunk phase alone scales better than the whole run."
+}

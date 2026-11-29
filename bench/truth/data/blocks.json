@@ -1,0 +1,666 @@
+{
+  "bam_path": "test/data/NA12878.bam",
+  "gap_threshold": 15000,
+  "covered_bp": 4058430,
+  "aligned_m_bases": 131701554,
+  "mean_depth": 32.451355,
+  "median_depth": 32.0,
+  "total_records": 969535,
+  "unmapped_placed_records": 1653,
+  "legacy_concordant_upper_len": 861.0,
+  "readlen": 151,
+  "m_edge": 1163,
+  "n_blocks": 81,
+  "n_tune_blocks": 41,
+  "n_holdout_blocks": 40,
+  "blocks": [
+    {
+      "block_id": 0,
+      "chrom": "22",
+      "start": 16251288,
+      "end": 16283002,
+      "length": 31714,
+      "split": "tune"
+    },
+    {
+      "block_id": 1,
+      "chrom": "22",
+      "start": 17765204,
+      "end": 17784249,
+      "length": 19045,
+      "split": "holdout"
+    },
+    {
+      "block_id": 2,
+      "chrom": "22",
+      "start": 17893402,
+      "end": 17903767,
+      "length": 10365,
+      "split": "tune"
+    },
+    {
+      "block_id": 3,
+      "chrom": "22",
+      "start": 18042223,
+      "end": 18052948,
+      "length": 10725,
+      "split": "holdout"
+    },
+    {
+      "block_id": 4,
+      "chrom": "22",
+      "start": 18094383,
+      "end": 18104975,
+      "length": 10592,
+      "split": "tune"
+    },
+    {
+      "block_id": 5,
+      "chrom": "22",
+      "start": 18565857,
+      "end": 18576150,
+      "length": 10293,
+      "split": "holdout"
+    },
+    {
+      "block_id": 6,
+      "chrom": "22",
+      "start": 18839791,
+      "end": 18851234,
+      "length": 11443,
+      "split": "tune"
+    },
+    {
+      "block_id": 7,
+      "chrom": "22",
+      "start": 18949801,
+      "end": 20263867,
+      "length": 1314066,
+      "split": "holdout"
+    },
+    {
+      "block_id": 8,
+      "chrom": "22",
+      "start": 20932460,
+      "end": 20958989,
+      "length": 26529,
+      "split": "tune"
+    },
+    {
+      "block_id": 9,
+      "chrom": "22",
+      "start": 21067971,
+      "end": 21093291,
+      "length": 25320,
+      "split": "holdout"
+    },
+    {
+      "block_id": 10,
+      "chrom": "22",
+      "start": 21136150,
+      "end": 21146441,
+      "length": 10291,
+      "split": "tune"
+    },
+    {
+      "block_id": 11,
+      "chrom": "22",
+      "start": 21162639,
+      "end": 21172937,
+      "length": 10298,
+      "split": "holdout"
+    },
+    {
+      "block_id": 12,
+      "chrom": "22",
+      "start": 22659069,
+      "end": 22669365,
+      "length": 10296,
+      "split": "tune"
+    },
+    {
+      "block_id": 13,
+      "chrom": "22",
+      "start": 22863345,
+      "end": 22874882,
+      "length": 11537,
+      "split": "holdout"
+    },
+    {
+      "block_id": 14,
+      "chrom": "22",
+      "start": 22923160,
+      "end": 22933584,
+      "length": 10424,
+      "split": "tune"
+    },
+    {
+      "block_id": 15,
+      "chrom": "22",
+      "start": 23227333,
+      "end": 23237906,
+      "length": 10573,
+      "split": "holdout"
+    },
+    {
+      "block_id": 16,
+      "chrom": "22",
+      "start": 23433044,
+      "end": 23443339,
+      "length": 10295,
+      "split": "tune"
+    },
+    {
+      "block_id": 17,
+      "chrom": "22",
+      "start": 23497986,
+      "end": 23508906,
+      "length": 10920,
+      "split": "holdout"
+    },
+    {
+      "block_id": 18,
+      "chrom": "22",
+      "start": 23676196,
+      "end": 25070467,
+      "length": 1394271,
+      "split": "tune"
+    },
+    {
+      "block_id": 19,
+      "chrom": "22",
+      "start": 25391029,
+      "end": 25401549,
+      "length": 10520,
+      "split": "holdout"
+    },
+    {
+      "block_id": 20,
+      "chrom": "22",
+      "start": 25498222,
+      "end": 25508649,
+      "length": 10427,
+      "split": "tune"
+    },
+    {
+      "block_id": 21,
+      "chrom": "22",
+      "start": 25687016,
+      "end": 25993729,
+      "length": 306713,
+      "split": "holdout"
+    },
+    {
+      "block_id": 22,
+      "chrom": "22",
+      "start": 26704615,
+      "end": 26714915,
+      "length": 10300,
+      "split": "tune"
+    },
+    {
+      "block_id": 23,
+      "chrom": "22",
+      "start": 27162925,
+      "end": 27175028,
+      "length": 12103,
+      "split": "holdout"
+    },
+    {
+      "block_id": 24,
+      "chrom": "22",
+      "start": 27370553,
+      "end": 27380927,
+      "length": 10374,
+      "split": "tune"
+    },
+    {
+      "block_id": 25,
+      "chrom": "22",
+      "start": 29805068,
+      "end": 29815362,
+      "length": 10294,
+      "split": "holdout"
+    },
+    {
+      "block_id": 26,
+      "chrom": "22",
+      "start": 30158225,
+      "end": 30207918,
+      "length": 49693,
+      "split": "tune"
+    },
+    {
+      "block_id": 27,
+      "chrom": "22",
+      "start": 30379423,
+      "end": 30389712,
+      "length": 10289,
+      "split": "holdout"
+    },
+    {
+      "block_id": 28,
+      "chrom": "22",
+      "start": 30695457,
+      "end": 30705757,
+      "length": 10300,
+      "split": "tune"
+    },
+    {
+      "block_id": 29,
+      "chrom": "22",
+      "start": 30727963,
+      "end": 30781237,
+      "length": 53274,
+      "split": "holdout"
+    },
+    {
+      "block_id": 30,
+      "chrom": "22",
+      "start": 30852227,
+      "end": 30869821,
+      "length": 17594,
+      "split": "tune"
+    },
+    {
+      "block_id": 31,
+      "chrom": "22",
+      "start": 31771268,
+      "end": 31785770,
+      "length": 14502,
+      "split": "holdout"
+    },
+    {
+      "block_id": 32,
+      "chrom": "22",
+      "start": 31832939,
+      "end": 31843234,
+      "length": 10295,
+      "split": "tune"
+    },
+    {
+      "block_id": 33,
+      "chrom": "22",
+      "start": 32529841,
+      "end": 32540134,
+      "length": 10293,
+      "split": "holdout"
+    },
+    {
+      "block_id": 34,
+      "chrom": "22",
+      "start": 32751562,
+      "end": 32761882,
+      "length": 10320,
+      "split": "tune"
+    },
+    {
+      "block_id": 35,
+      "chrom": "22",
+      "start": 32922746,
+      "end": 32933709,
+      "length": 10963,
+      "split": "holdout"
+    },
+    {
+      "block_id": 36,
+      "chrom": "22",
+      "start": 33290637,
+      "end": 33301225,
+      "length": 10588,
+      "split": "tune"
+    },
+    {
+      "block_id": 37,
+      "chrom": "22",
+      "start": 33746468,
+      "end": 33756916,
+      "length": 10448,
+      "split": "holdout"
+    },
+    {
+      "block_id": 38,
+      "chrom": "22",
+      "start": 35458011,
+      "end": 35468328,
+      "length": 10317,
+      "split": "tune"
+    },
+    {
+      "block_id": 39,
+      "chrom": "22",
+      "start": 35640026,
+      "end": 35651288,
+      "length": 11262,
+      "split": "holdout"
+    },
+    {
+      "block_id": 40,
+      "chrom": "22",
+      "start": 35737775,
+      "end": 35748273,
+      "length": 10498,
+      "split": "tune"
+    },
+    {
+      "block_id": 41,
+      "chrom": "22",
+      "start": 35829495,
+      "end": 35840606,
+      "length": 11111,
+      "split": "holdout"
+    },
+    {
+      "block_id": 42,
+      "chrom": "22",
+      "start": 36082873,
+      "end": 36099514,
+      "length": 16641,
+      "split": "tune"
+    },
+    {
+      "block_id": 43,
+      "chrom": "22",
+      "start": 36551821,
+      "end": 36562114,
+      "length": 10293,
+      "split": "holdout"
+    },
+    {
+      "block_id": 44,
+      "chrom": "22",
+      "start": 36705035,
+      "end": 36715331,
+      "length": 10296,
+      "split": "tune"
+    },
+    {
+      "block_id": 45,
+      "chrom": "22",
+      "start": 37573066,
+      "end": 37627960,
+      "length": 54894,
+      "split": "holdout"
+    },
+    {
+      "block_id": 46,
+      "chrom": "22",
+      "start": 37900561,
+      "end": 37911305,
+      "length": 10744,
+      "split": "tune"
+    },
+    {
+      "block_id": 47,
+      "chrom": "22",
+      "start": 37959148,
+      "end": 37969441,
+      "length": 10293,
+      "split": "holdout"
+    },
+    {
+      "block_id": 48,
+      "chrom": "22",
+      "start": 38469549,
+      "end": 38479841,
+      "length": 10292,
+      "split": "tune"
+    },
+    {
+      "block_id": 49,
+      "chrom": "22",
+      "start": 39382408,
+      "end": 39392705,
+      "length": 10297,
+      "split": "holdout"
+    },
+    {
+      "block_id": 50,
+      "chrom": "22",
+      "start": 39602516,
+      "end": 39613114,
+      "length": 10598,
+      "split": "tune"
+    },
+    {
+      "block_id": 51,
+      "chrom": "22",
+      "start": 40788991,
+      "end": 40800423,
+      "length": 11432,
+      "split": "holdout"
+    },
+    {
+      "block_id": 52,
+      "chrom": "22",
+      "start": 41542857,
+      "end": 41580120,
+      "length": 37263,
+      "split": "tune"
+    },
+    {
+      "block_id": 53,
+      "chrom": "22",
+      "start": 41604544,
+      "end": 41625968,
+      "length": 21424,
+      "split": "holdout"
+    },
+    {
+      "block_id": 54,
+      "chrom": "22",
+      "start": 41647699,
+      "end": 41657996,
+      "length": 10297,
+      "split": "tune"
+    },
+    {
+      "block_id": 55,
+      "chrom": "22",
+      "start": 41720906,
+      "end": 41731200,
+      "length": 10294,
+      "split": "holdout"
+    },
+    {
+      "block_id": 56,
+      "chrom": "22",
+      "start": 41747605,
+      "end": 41757895,
+      "length": 10290,
+      "split": "tune"
+    },
+    {
+      "block_id": 57,
+      "chrom": "22",
+      "start": 41778526,
+      "end": 41788785,
+      "length": 10259,
+      "split": "holdout"
+    },
+    {
+      "block_id": 58,
+      "chrom": "22",
+      "start": 41827967,
+      "end": 41838262,
+      "length": 10295,
+      "split": "tune"
+    },
+    {
+      "block_id": 59,
+      "chrom": "22",
+      "start": 41898662,
+      "end": 41919732,
+      "length": 21070,
+      "split": "holdout"
+    },
+    {
+      "block_id": 60,
+      "chrom": "22",
+      "start": 42067762,
+      "end": 42081522,
+      "length": 13760,
+      "split": "tune"
+    },
+    {
+      "block_id": 61,
+      "chrom": "22",
+      "start": 42271598,
+      "end": 42281890,
+      "length": 10292,
+      "split": "holdout"
+    },
+    {
+      "block_id": 62,
+      "chrom": "22",
+      "start": 42514152,
+      "end": 42542401,
+      "length": 28249,
+      "split": "tune"
+    },
+    {
+      "block_id": 63,
+      "chrom": "22",
+      "start": 42929704,
+      "end": 42941068,
+      "length": 11364,
+      "split": "holdout"
+    },
+    {
+      "block_id": 64,
+      "chrom": "22",
+      "start": 43096330,
+      "end": 43107338,
+      "length": 11008,
+      "split": "tune"
+    },
+    {
+      "block_id": 65,
+      "chrom": "22",
+      "start": 43544198,
+      "end": 43554801,
+      "length": 10603,
+      "split": "holdout"
+    },
+    {
+      "block_id": 66,
+      "chrom": "22",
+      "start": 43671751,
+      "end": 43682488,
+      "length": 10737,
+      "split": "tune"
+    },
+    {
+      "block_id": 67,
+      "chrom": "22",
+      "start": 43931068,
+      "end": 43941364,
+      "length": 10296,
+      "split": "holdout"
+    },
+    {
+      "block_id": 68,
+      "chrom": "22",
+      "start": 43971248,
+      "end": 43981546,
+      "length": 10298,
+      "split": "tune"
+    },
+    {
+      "block_id": 69,
+      "chrom": "22",
+      "start": 45247299,
+      "end": 45258217,
+      "length": 10918,
+      "split": "holdout"
+    },
+    {
+      "block_id": 70,
+      "chrom": "22",
+      "start": 46358190,
+      "end": 46368535,
+      "length": 10345,
+      "split": "tune"
+    },
+    {
+      "block_id": 71,
+      "chrom": "22",
+      "start": 47007218,
+      "end": 47017712,
+      "length": 10494,
+      "split": "holdout"
+    },
+    {
+      "block_id": 72,
+      "chrom": "22",
+      "start": 47796208,
+      "end": 47806697,
+      "length": 10489,
+      "split": "tune"
+    },
+    {
+      "block_id": 73,
+      "chrom": "22",
+      "start": 48643581,
+      "end": 48654124,
+      "length": 10543,
+      "split": "holdout"
+    },
+    {
+      "block_id": 74,
+      "chrom": "22",
+      "start": 49072478,
+      "end": 49083052,
+      "length": 10574,
+      "split": "tune"
+    },
+    {
+      "block_id": 75,
+      "chrom": "22",
+      "start": 49617373,
+      "end": 49629443,
+      "length": 12070,
+      "split": "holdout"
+    },
+    {
+      "block_id": 76,
+      "chrom": "22",
+      "start": 49858120,
+      "end": 49868631,
+      "length": 10511,
+      "split": "tune"
+    },
+    {
+      "block_id": 77,
+      "chrom": "22",
+      "start": 50296806,
+      "end": 50307157,
+      "length": 10351,
+      "split": "holdout"
+    },
+    {
+      "block_id": 78,
+      "chrom": "22",
+      "start": 50612577,
+      "end": 50622867,
+      "length": 10290,
+      "split": "tune"
+    },
+    {
+      "block_id": 79,
+      "chrom": "22",
+      "start": 50651969,
+      "end": 50669205,
+      "length": 17236,
+      "split": "holdout"
+    },
+    {
+      "block_id": 80,
+      "chrom": "22",
+      "start": 50938986,
+      "end": 50991621,
+      "length": 52635,
+      "split": "tune"
+    }
+  ]
+}

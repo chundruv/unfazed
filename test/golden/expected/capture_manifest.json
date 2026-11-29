@@ -1,0 +1,1235 @@
+{
+  "captured_against_version": "1.0.3",
+  "runs_per_cell": 6,
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "threads_tested": [
+    1,
+    2
+  ],
+  "n_total_cells": 17,
+  "n_frozen_cells": 16,
+  "cells": [
+    {
+      "id": "snv_vcf_to_vcf",
+      "file": "snv_vcf_to_vcf.vcf",
+      "format": "vcf",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "vcf",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+          "normalized_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+          "normalized_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+          "normalized_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+          "normalized_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+          "normalized_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+          "normalized_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4"
+        }
+      ]
+    },
+    {
+      "id": "snv_vcf_to_vcf_ambig",
+      "file": "snv_vcf_to_vcf_ambig.vcf",
+      "format": "vcf",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "vcf",
+        "--include-ambiguous",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "2ac1fa4e6ce9cbb2be8be2f0c0f014636591406d5ce6afbecb5c0cc66ab1bce9",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "2ac1fa4e6ce9cbb2be8be2f0c0f014636591406d5ce6afbecb5c0cc66ab1bce9",
+          "normalized_sha256": "2ac1fa4e6ce9cbb2be8be2f0c0f014636591406d5ce6afbecb5c0cc66ab1bce9"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "2ac1fa4e6ce9cbb2be8be2f0c0f014636591406d5ce6afbecb5c0cc66ab1bce9",
+          "normalized_sha256": "2ac1fa4e6ce9cbb2be8be2f0c0f014636591406d5ce6afbecb5c0cc66ab1bce9"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "2ac1fa4e6ce9cbb2be8be2f0c0f014636591406d5ce6afbecb5c0cc66ab1bce9",
+          "normalized_sha256": "2ac1fa4e6ce9cbb2be8be2f0c0f014636591406d5ce6afbecb5c0cc66ab1bce9"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "2ac1fa4e6ce9cbb2be8be2f0c0f014636591406d5ce6afbecb5c0cc66ab1bce9",
+          "normalized_sha256": "2ac1fa4e6ce9cbb2be8be2f0c0f014636591406d5ce6afbecb5c0cc66ab1bce9"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "2ac1fa4e6ce9cbb2be8be2f0c0f014636591406d5ce6afbecb5c0cc66ab1bce9",
+          "normalized_sha256": "2ac1fa4e6ce9cbb2be8be2f0c0f014636591406d5ce6afbecb5c0cc66ab1bce9"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "2ac1fa4e6ce9cbb2be8be2f0c0f014636591406d5ce6afbecb5c0cc66ab1bce9",
+          "normalized_sha256": "2ac1fa4e6ce9cbb2be8be2f0c0f014636591406d5ce6afbecb5c0cc66ab1bce9"
+        }
+      ]
+    },
+    {
+      "id": "snv_vcf_to_bed",
+      "file": "snv_vcf_to_bed.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        }
+      ]
+    },
+    {
+      "id": "snv_vcf_to_bed_ambig",
+      "file": "snv_vcf_to_bed_ambig.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--include-ambiguous",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        }
+      ]
+    },
+    {
+      "id": "snv_bed_to_bed",
+      "file": "snv_bed_to_bed.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.bed",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        }
+      ]
+    },
+    {
+      "id": "snv_bed_to_bed_ambig",
+      "file": "snv_bed_to_bed_ambig.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.bed",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--include-ambiguous",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b",
+          "normalized_sha256": "b6044b3e8cad56fca96238eab4d30e1efd41b7d647ce68c643225d3e9f4b106b"
+        }
+      ]
+    },
+    {
+      "id": "sv_vcf_to_vcf",
+      "file": "sv_vcf_to_vcf.vcf",
+      "format": "vcf",
+      "args": [
+        "-d",
+        "test/data/trio_hets_svs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "vcf",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "bc3f77efa9ef74e36ee510bd1470b4edcf90e721b1260d41cd8cb14822723d6c",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "bc3f77efa9ef74e36ee510bd1470b4edcf90e721b1260d41cd8cb14822723d6c",
+          "normalized_sha256": "bc3f77efa9ef74e36ee510bd1470b4edcf90e721b1260d41cd8cb14822723d6c"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "bc3f77efa9ef74e36ee510bd1470b4edcf90e721b1260d41cd8cb14822723d6c",
+          "normalized_sha256": "bc3f77efa9ef74e36ee510bd1470b4edcf90e721b1260d41cd8cb14822723d6c"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "bc3f77efa9ef74e36ee510bd1470b4edcf90e721b1260d41cd8cb14822723d6c",
+          "normalized_sha256": "bc3f77efa9ef74e36ee510bd1470b4edcf90e721b1260d41cd8cb14822723d6c"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "bc3f77efa9ef74e36ee510bd1470b4edcf90e721b1260d41cd8cb14822723d6c",
+          "normalized_sha256": "bc3f77efa9ef74e36ee510bd1470b4edcf90e721b1260d41cd8cb14822723d6c"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "bc3f77efa9ef74e36ee510bd1470b4edcf90e721b1260d41cd8cb14822723d6c",
+          "normalized_sha256": "bc3f77efa9ef74e36ee510bd1470b4edcf90e721b1260d41cd8cb14822723d6c"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "bc3f77efa9ef74e36ee510bd1470b4edcf90e721b1260d41cd8cb14822723d6c",
+          "normalized_sha256": "bc3f77efa9ef74e36ee510bd1470b4edcf90e721b1260d41cd8cb14822723d6c"
+        }
+      ]
+    },
+    {
+      "id": "sv_vcf_to_vcf_ambig",
+      "file": "sv_vcf_to_vcf_ambig.vcf",
+      "format": "vcf",
+      "args": [
+        "-d",
+        "test/data/trio_hets_svs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "vcf",
+        "--include-ambiguous",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "b301390e82928c2110d7601f6f402bf3ae7d156952805ffb00cfafeaa71ca734",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "b301390e82928c2110d7601f6f402bf3ae7d156952805ffb00cfafeaa71ca734",
+          "normalized_sha256": "b301390e82928c2110d7601f6f402bf3ae7d156952805ffb00cfafeaa71ca734"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "b301390e82928c2110d7601f6f402bf3ae7d156952805ffb00cfafeaa71ca734",
+          "normalized_sha256": "b301390e82928c2110d7601f6f402bf3ae7d156952805ffb00cfafeaa71ca734"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "b301390e82928c2110d7601f6f402bf3ae7d156952805ffb00cfafeaa71ca734",
+          "normalized_sha256": "b301390e82928c2110d7601f6f402bf3ae7d156952805ffb00cfafeaa71ca734"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "b301390e82928c2110d7601f6f402bf3ae7d156952805ffb00cfafeaa71ca734",
+          "normalized_sha256": "b301390e82928c2110d7601f6f402bf3ae7d156952805ffb00cfafeaa71ca734"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "b301390e82928c2110d7601f6f402bf3ae7d156952805ffb00cfafeaa71ca734",
+          "normalized_sha256": "b301390e82928c2110d7601f6f402bf3ae7d156952805ffb00cfafeaa71ca734"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "b301390e82928c2110d7601f6f402bf3ae7d156952805ffb00cfafeaa71ca734",
+          "normalized_sha256": "b301390e82928c2110d7601f6f402bf3ae7d156952805ffb00cfafeaa71ca734"
+        }
+      ]
+    },
+    {
+      "id": "sv_vcf_to_bed",
+      "file": "sv_vcf_to_bed.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_svs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+          "normalized_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+          "normalized_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+          "normalized_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+          "normalized_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+          "normalized_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+          "normalized_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26"
+        }
+      ]
+    },
+    {
+      "id": "sv_vcf_to_bed_ambig",
+      "file": "sv_vcf_to_bed_ambig.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_svs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--include-ambiguous",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+          "normalized_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+          "normalized_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+          "normalized_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+          "normalized_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+          "normalized_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+          "normalized_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0"
+        }
+      ]
+    },
+    {
+      "id": "sv_bed_to_bed",
+      "file": "sv_bed_to_bed.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_svs_chr22.bed",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+          "normalized_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+          "normalized_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+          "normalized_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+          "normalized_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+          "normalized_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26",
+          "normalized_sha256": "a036b93947cbfdb0854bbbb96ee66fa08bc6c864c48a4e206370140b36940b26"
+        }
+      ]
+    },
+    {
+      "id": "sv_bed_to_bed_ambig",
+      "file": "sv_bed_to_bed_ambig.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_svs_chr22.bed",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--include-ambiguous",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+          "normalized_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+          "normalized_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+          "normalized_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+          "normalized_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+          "normalized_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0",
+          "normalized_sha256": "0c3372016ce40e19f79b42dbcbdc586a27365b60a7b9785a7c1fe80272af16b0"
+        }
+      ]
+    },
+    {
+      "id": "snv_vcf_to_bed_multiread",
+      "file": "snv_vcf_to_bed_multiread.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--multiread-proc-min",
+        "1",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2",
+          "normalized_sha256": "bbf1be9f8ae8e433d8f943afd0b13680c286cb6a58bf458369abfe3f57b5d5b2"
+        }
+      ]
+    },
+    {
+      "id": "snv_vcf_to_vcf_multiread",
+      "file": "snv_vcf_to_vcf_multiread.vcf",
+      "format": "vcf",
+      "args": [
+        "-d",
+        "test/data/trio_hets_snvs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "vcf",
+        "--multiread-proc-min",
+        "1",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+          "normalized_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+          "normalized_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+          "normalized_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+          "normalized_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+          "normalized_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4",
+          "normalized_sha256": "99ecc0b497ab1ca71d9317d63d056e89e63c3f1dfba242330a01f2c04f0ac3e4"
+        }
+      ]
+    },
+    {
+      "id": "sv_vcf_to_bed_multiread",
+      "file": "sv_vcf_to_bed_multiread.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/trio_hets_svs_chr22.vcf.gz",
+        "-s",
+        "test/data/trio_snvs_chr22.vcf.gz",
+        "-p",
+        "test/data/trio.ped",
+        "-g",
+        "38",
+        "-o",
+        "bed",
+        "--verbose",
+        "--multiread-proc-min",
+        "1",
+        "--quiet",
+        "--bam-pairs",
+        "NA12878:test/data/NA12878.bam"
+      ],
+      "frozen": false,
+      "all_succeeded": false,
+      "raw_deterministic": false,
+      "normalized_deterministic": false,
+      "expected_normalized_sha256": null,
+      "variance_note": "Not frozen in v1.0.3 because runs failed/diverged: (t=1,seed=0): exit=1                      ^^^^^^^^^^^^^^^\n  File \"unfazed/informative_site_finder.py\", line 415, in get_close_vars\n    for denovo in vars_by_sample[close_sample][chrom][dn_loc]:\n                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\nKeyError: 17779108; (t=1,seed=1): exit=1                      ^^^^^^^^^^^^^^^\n  File \"unfazed/informative_site_finder.py\", line 415, in get_close_vars\n    for denovo in vars_by_sample[close_sample][chrom][dn_loc]:\n                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\nKeyError: 17779108; (t=1,seed=2): exit=1                      ^^^^^^^^^^^^^^^\n  File \"unfazed/informative_site_finder.py\", line 415, in get_close_vars\n    for denovo in vars_by_sample[close_sample][chrom][dn_loc]:\n                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\nKeyError: 17779108",
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 1,
+          "raw_sha256": null,
+          "normalized_sha256": null
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 1,
+          "raw_sha256": null,
+          "normalized_sha256": null
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 1,
+          "raw_sha256": null,
+          "normalized_sha256": null
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "bb5745a224359a4bc2162c7eac46955bb47486381e841e18a513e67dd4f86f28",
+          "normalized_sha256": "b00a1446934d327fa63ea7c554cf792ee78d16b8fae8ed8ef78c8571020218e4"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "1a6991880fad48e9f0abfc98c98673f6521f401c1d96b73406682e6f28d1f39a",
+          "normalized_sha256": "b00a1446934d327fa63ea7c554cf792ee78d16b8fae8ed8ef78c8571020218e4"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "81142f7447ab68de89456f42416601da515a55c9f63d72bf41c3c8871110243d",
+          "normalized_sha256": "b00a1446934d327fa63ea7c554cf792ee78d16b8fae8ed8ef78c8571020218e4"
+        }
+      ]
+    },
+    {
+      "id": "autophase_snv_vcf_to_bed",
+      "file": "autophase_snv_vcf_to_bed.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/autophase_dnm.vcf.gz",
+        "-s",
+        "test/data/autophase_sites.vcf.gz",
+        "-p",
+        "test/data/autophase.trio.ped",
+        "-g",
+        "37",
+        "-o",
+        "bed",
+        "--verbose",
+        "--quiet",
+        "--bam-pairs",
+        "NA0000:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        }
+      ]
+    },
+    {
+      "id": "autophase_snv_vcf_to_bed_multiread",
+      "file": "autophase_snv_vcf_to_bed_multiread.bed",
+      "format": "bed",
+      "args": [
+        "-d",
+        "test/data/autophase_dnm.vcf.gz",
+        "-s",
+        "test/data/autophase_sites.vcf.gz",
+        "-p",
+        "test/data/autophase.trio.ped",
+        "-g",
+        "37",
+        "-o",
+        "bed",
+        "--verbose",
+        "--multiread-proc-min",
+        "1",
+        "--quiet",
+        "--bam-pairs",
+        "NA0000:test/data/NA12878.bam"
+      ],
+      "frozen": true,
+      "all_succeeded": true,
+      "raw_deterministic": true,
+      "normalized_deterministic": true,
+      "expected_normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+      "variance_note": null,
+      "runs": [
+        {
+          "threads": 1,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 1,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 1,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 2,
+          "seed": 0,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 2,
+          "seed": 1,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        },
+        {
+          "threads": 2,
+          "seed": 2,
+          "exit_code": 0,
+          "raw_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251",
+          "normalized_sha256": "096e808b112792062b538a4976e763d770d7212c19bd7365add04c2a92fef251"
+        }
+      ]
+    }
+  ],
+  "updated_at_step": "step5",
+  "frozen_cells_refreshed_for_version": "2.0.0"
+}

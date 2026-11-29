@@ -6,29 +6,40 @@ variables:
       shell: /bin/bash
       name: Setup Unfazed python3 dependencies
       command: bash .circleci/setup.sh 3
+  install_unfazed: &install_unfazed
+    run:
+      shell: /bin/bash
+      name: Install Unfazed
+      command: pip install --no-build-isolation --no-deps -e .
+  run_unit_tests: &run_unit_tests
+    run:
+      shell: /bin/bash
+      name: Unit Tests for Unfazed
+      command: pytest test/unit
   run_snv_func_tests: &run_snv_func_tests
     run:
       shell: /bin/bash
-      name: Functional Tests for Unfazed
+      name: Functional SNV Tests for Unfazed
       command: bash test/func/unfazed_snv_test.sh
-      no_output_timeout: 1h 
+      no_output_timeout: 1h
   run_sv_func_tests: &run_sv_func_tests
     run:
       shell: /bin/bash
-      name: Functional Tests for Unfazed
+      name: Functional SV Tests for Unfazed
       command: bash test/func/unfazed_sv_test.sh
-      no_output_timeout: 1h 
+      no_output_timeout: 1h
+  run_golden_tests: &run_golden_tests
+    run:
+      shell: /bin/bash
+      name: Golden Output Comparisons
+      command: bash test/golden/compare.sh
+      no_output_timeout: 1h
   macos: &macos
     macos:
-      xcode: "12.5.1"
+      xcode: "15.3.0"
   linux: &linux
-    machine: true
-  install_unfazeda: &install_unfazed
-    run:
-      name: Install Unfazed
-      command: python setup.py install
-
-
+    machine:
+      image: ubuntu-2204:current
 
 jobs:
   test-linux-python3:
@@ -36,18 +47,21 @@ jobs:
     steps:
       - checkout
       - *setup_p3
-      - *install_unfazed 
+      - *install_unfazed
+      - *run_unit_tests
       - *run_snv_func_tests
       - *run_sv_func_tests
+      - *run_golden_tests
   test-macos-python3:
     <<: *macos
     steps:
       - checkout
       - *setup_p3
       - *install_unfazed
+      - *run_unit_tests
       - *run_snv_func_tests
       - *run_sv_func_tests
-
+      - *run_golden_tests
 
 workflows:
   version: 2
